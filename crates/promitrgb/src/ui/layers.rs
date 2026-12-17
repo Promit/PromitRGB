@@ -27,7 +27,7 @@ fn chip(c: Color, cx: &App) -> Div {
         .bg(led(c))
 }
 
-/// A fixed row (individual keys, base): no reordering.
+/// A fixed row (individual keys): no reordering.
 fn fixed_row(label: String, detail: String, c: Option<Color>, cx: &App) -> Div {
     let theme = cx.theme();
     h_flex()
@@ -182,15 +182,37 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
                 .px_2()
                 .text_xs()
                 .text_color(theme.muted_foreground)
-                .child("Click a group to edit its colour; double-click to rename."),
+                .child("Click a group or the base to edit its colour; double-click a group to rename it."),
         );
     }
-    list = list.child(fixed_row(
-        "Base colour".into(),
-        "everything else".into(),
-        Some(base),
-        cx,
-    ));
+    // The base is what the picker edits when nothing is selected; clicking the row gets
+    // there, so the base can be found without knowing to deselect first.
+    let base_targeted = app.per_led_active() && !has_selection && active.is_none();
+    list = list.child(
+        h_flex()
+            .id("layer-base")
+            .h(size::ROW_HEIGHT)
+            .px_2()
+            .gap_2()
+            .rounded(theme.radius)
+            .text_sm()
+            .cursor_pointer()
+            .when(base_targeted, |s| {
+                s.bg(theme.list_active)
+                    .border_1()
+                    .border_color(theme.list_active_border)
+            })
+            .when(!base_targeted, |s| s.hover(|s| s.bg(theme.list_hover)))
+            .on_click(cx.listener(|app, _, window, cx| app.select_none(window, cx)))
+            .child(chip(base, cx))
+            .child(div().flex_1().truncate().child("Base colour"))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child("everything else"),
+            ),
+    );
 
     let actions = h_flex()
         .gap_1()
