@@ -41,12 +41,14 @@ const POLL_INTERVAL: Duration = Duration::from_millis(16);
 pub struct PromitApp {
     pub settings: Settings,
     pub store: DeviceStore,
-    backend: BackendHandle,
+    /// Taken (and so shut down) when the app quits, which stops a server we started.
+    backend: Option<BackendHandle>,
     pub section: Section,
     /// The device shown on the Devices page, by identity so it survives reconnects.
     pub selected: Option<DeviceKey>,
     _poll: Task<()>,
     _appearance: Option<Subscription>,
+    _quit: Subscription,
 }
 
 impl PromitApp {
@@ -69,20 +71,27 @@ impl PromitApp {
                 crate::theme::apply(&app.settings, Some(window), cx);
             }
         });
+        let quit = cx.on_app_quit(|app, _| {
+            // Joins the backend thread, which stops an OpenRGB server PromitRGB started.
+            app.backend.take();
+            async {}
+        });
         Self {
             settings,
             store: DeviceStore::default(),
-            backend,
+            backend: Some(backend),
             section: Section::Devices,
             selected: None,
             _poll: poll,
             _appearance: Some(appearance),
+            _quit: quit,
         }
     }
 
     fn poll_backend(&mut self, cx: &mut Context<Self>) {
         let mut changed = false;
-        for ev in self.backend.drain() {
+        let Some(backend) = &self.backend else { return };
+        for ev in backend.drain() {
             changed |= self.store.apply(ev);
         }
         if changed {
@@ -105,7 +114,9 @@ impl PromitApp {
 
     #[allow(dead_code)] // used once pages send changes (M3+)
     pub fn send(&self, cmd: Command) {
-        self.backend.send(cmd);
+        if let Some(b) = &self.backend {
+            b.send(cmd);
+        }
     }
 
     pub fn select_section(&mut self, s: Section, cx: &mut Context<Self>) {

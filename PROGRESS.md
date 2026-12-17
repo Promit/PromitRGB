@@ -2,7 +2,7 @@
 
 Working log for the unsupervised build. The plan is `../docs/promitrgb-plan.md` and the run rules are `../docs/run-rules.md` (both in the PromitRGB folder, outside this repo).
 
-**Status:** in progress. Current milestone: M3.
+**Status:** in progress. Current milestone: M4.
 
 ## How to check the tree
 
@@ -20,8 +20,8 @@ cargo deny check licenses bans sources
 | M0 Protocol codec | `m0-codec` | Done, tag `m0` | `orgb-proto`: every documented protocol 6 packet, both directions; 22 tests |
 | M1 Client and dump | `m1-client` | Done, tag `m1` | `orgb-client` (blocking, threads), `orgb-fake` (fake server), `promitrgb-dump`; real G815 captures in `fixtures/`; live smoke test passed |
 | M2 App skeleton and themes | `m2-app` | Done, tag `m2` | `promitrgb-core` (UI-free state, mock backend), `promitrgb` app: activity bar, device list, device and settings pages, status bar, themed title bar; PromitRGB Light/Dark + System |
-| M3 Live connection | `m3-live` | Next | |
-| M4 Keyboard view | | | |
+| M3 Live connection | `m3-live` | Done, tag `m3` | `LiveBackend`: find server, else launch OpenRGB `--server` (no window), reconnect, follow notifications; stops only a server it started. Verified with the real G815 both ways |
+| M4 Keyboard view | `m4-keyboard` | Next | |
 | M5 Editing and palette | | | |
 | M6 Layers and modes | | | |
 | M7 Presets | | | |
@@ -48,8 +48,14 @@ Choices the plan didn't settle, made so work could continue. All are easy to rev
 - **Settings folder:** `%APPDATA%\PromitRGB` (macOS: Application Support; Linux: XDG config). `PROMITRGB_CONFIG_DIR` overrides it; my test runs use `local/promitrgb-config`.
 - **Licences:** 0BSD added to the allow-list (used by `enum-iterator`, a gpui-kit dependency). All crates are `publish = false`.
 
+- **Launching OpenRGB:** only when nothing answers at the configured address and `launch_server` is on (default). Looks for `openrgb_path` from settings, then the usual install folders, then PATH. Arguments: `--server --server-host <ip> --server-port <port>` plus `openrgb_args` from settings. On Windows it starts with no console window.
+- **Stopping it:** the backend keeps the child process handle and kills exactly that process when the app quits (closing the window quits). A server that was already running is never stopped. Checked against our OpenRGB build in both cases.
+- **After a mode change** the live backend re-reads that device, so the UI is right even if a server doesn't send a description update.
+
 ## Deferred
 
+- **A crash of PromitRGB leaves a server it started running.** A Windows job object (and equivalents elsewhere) would tie the server's life to the app's; it needs platform API calls, so it's left for later.
+- **No settings UI for the server yet** (path, arguments, address, launch toggle); they're in `settings.json`.
 - **Screenshot helper is Windows-only** (`scripts/screenshot-window.ps1`, outside the repo). Captures only PromitRGB's window.
 
 ## OpenRGB issues noticed

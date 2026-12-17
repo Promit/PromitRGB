@@ -17,6 +17,11 @@ pub fn render(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoElement 
             "Connecting…".to_string(),
             theme.muted_foreground,
         ),
+        ConnectionStatus::StartingServer => (
+            "icons/server.svg",
+            "Starting OpenRGB…".to_string(),
+            theme.muted_foreground,
+        ),
         ConnectionStatus::Connected { server } => (
             "icons/plug.svg",
             format!("Connected to {server}"),
@@ -43,6 +48,9 @@ pub fn render(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoElement 
                 .child(icon(ic).size_3().text_color(color))
                 .child(text),
         )
+        .when_some(app.store.detection, |s, p| {
+            s.child(format!("Detecting devices… {p}%"))
+        })
         .child(div().flex_1())
         .when_some(app.store.errors.last(), |s, e| {
             s.child(div().text_color(theme.warning).truncate().child(e.clone()))

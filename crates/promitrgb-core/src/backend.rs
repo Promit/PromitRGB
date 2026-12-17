@@ -41,6 +41,8 @@ pub enum Command {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConnectionStatus {
     Connecting,
+    /// No server was running; PromitRGB launched OpenRGB and is waiting for it.
+    StartingServer,
     /// Connected; carries the server's name when it gave one.
     Connected {
         server: String,
@@ -68,6 +70,8 @@ pub enum BackendEvent {
     },
     /// A problem worth showing the user that doesn't end the connection.
     Error(String),
+    /// The server is detecting devices (`Some(percent)`) or has finished (`None`).
+    Detection(Option<u32>),
 }
 
 /// The UI's end of a running backend.

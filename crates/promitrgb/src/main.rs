@@ -2,9 +2,10 @@
 //!
 //! Usage: `promitrgb [--mock [controllers.json]]`
 //!
-//! `--mock` serves devices from a `promitrgb-dump` controllers file instead of a server
-//! (with no file, a built-in Logitech G815). Until the live connection lands (M3), mock
-//! devices are the default.
+//! Normally PromitRGB connects to the OpenRGB server at the address in settings, starting
+//! OpenRGB if none is running. `--mock` serves devices from a `promitrgb-dump`
+//! controllers file instead (with no file, a built-in Logitech G815), for trying the UI
+//! without hardware.
 
 // No console window on Windows release builds.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
@@ -16,6 +17,7 @@ mod ui;
 
 use gpui_kit::*;
 use promitrgb_core::backend::{BackendHandle, MockBackend};
+use promitrgb_core::live::LiveBackend;
 use promitrgb_core::settings::{Settings, config_dir};
 
 const DEMO_DEVICES: &str = include_str!("../../../fixtures/g815.controllers.json");
@@ -32,17 +34,26 @@ fn mock_backend(path: Option<&str>) -> BackendHandle {
 fn main() {
     env_logger_init();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let mock_path = args
-        .iter()
-        .position(|a| a == "--mock")
-        .and_then(|i| args.get(i + 1))
-        .map(String::as_str);
     let settings = Settings::load(&config_dir());
-    let backend = mock_backend(mock_path);
+    let backend = match args.iter().position(|a| a == "--mock") {
+        Some(i) => mock_backend(
+            args.get(i + 1)
+                .map(String::as_str)
+                .filter(|a| !a.starts_with("--")),
+        ),
+        None => LiveBackend::spawn(settings.clone()),
+    };
 
     application().with_assets(assets::Assets).run(move |cx| {
         init(cx);
         theme::init(cx, &settings);
+        // Closing the window quits (and quitting stops a server we started).
+        cx.on_window_closed(|cx, _| {
+            if cx.windows().is_empty() {
+                cx.quit();
+            }
+        })
+        .detach();
         let bounds = Bounds::centered(
             None,
             size(

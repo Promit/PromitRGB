@@ -11,6 +11,8 @@ pub struct DeviceStore {
     devices: Vec<Device>,
     /// The last few non-fatal errors, newest last.
     pub errors: Vec<String>,
+    /// Device detection progress on the server, while it runs.
+    pub detection: Option<u32>,
 }
 
 impl Default for DeviceStore {
@@ -19,6 +21,7 @@ impl Default for DeviceStore {
             status: ConnectionStatus::Connecting,
             devices: Vec::new(),
             errors: Vec::new(),
+            detection: None,
         }
     }
 }
@@ -55,6 +58,11 @@ impl DeviceStore {
                 }
                 _ => false,
             },
+            BackendEvent::Detection(d) => {
+                let changed = self.detection != d;
+                self.detection = d;
+                changed
+            }
             BackendEvent::Error(e) => {
                 self.errors.push(e);
                 if self.errors.len() > MAX_ERRORS {

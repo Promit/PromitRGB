@@ -6,6 +6,8 @@
 
 pub mod backend;
 pub mod device;
+pub mod live;
+pub mod server;
 pub mod settings;
 pub mod store;
 
