@@ -112,6 +112,13 @@ pub fn render(
                 cx.stop_propagation();
                 app.click_key(led, ev.modifiers(), window, cx);
             }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |app, _: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    app.clear_key(led, window, cx);
+                }),
+            )
     });
     // Remember where keys are, for drag selection.
     let pad = size::KEYBOARD_PADDING;

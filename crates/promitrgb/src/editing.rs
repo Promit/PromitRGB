@@ -278,6 +278,22 @@ impl PromitApp {
         }
     }
 
+    /// Removes one key's own colour (right-click), so it shows its group or the base.
+    pub fn clear_key(&mut self, led: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.per_led_active() {
+            return;
+        }
+        let Some((_, e)) = self.editor_mut() else {
+            return;
+        };
+        if e.change(|l| l.clear_leds([led])) {
+            self.color_selection = None;
+            self.write_shown();
+            self.sync_picker(window, cx);
+            cx.notify();
+        }
+    }
+
     pub fn undo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((_, e)) = self.editor_mut() else {
             return;

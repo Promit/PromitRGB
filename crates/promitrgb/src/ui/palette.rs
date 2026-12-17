@@ -212,7 +212,7 @@ pub fn render(app: &mut PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> i
                 .label("Use base colour")
                 .ghost()
                 .small()
-                .tooltip("Remove the selected keys' own colours")
+                .tooltip("Remove the selected keys' own colours. Right-click a key to do this for one key")
                 .disabled(selected == 0)
                 .on_click(cx.listener(|app, _, window, cx| app.clear_selected(window, cx))),
         );
