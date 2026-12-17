@@ -1,7 +1,11 @@
 //! Editing a device's colours: the colour model, selection and undo.
 //!
-//! A device's lighting is a [`Lighting`]: a base colour for every LED, then individual
-//! key colours on top. (M6 adds user groups between the two, in a priority stack.)
+//! A device's lighting is a [`Lighting`], a priority stack:
+//!
+//! 1. the base colour, for every LED;
+//! 2. user groups, in the user's order (later groups win where they overlap);
+//! 3. individual key colours, always on top.
+//!
 //! [`Lighting::flatten`] turns that into one colour per LED, which is what gets written
 //! to the device.
 
@@ -10,11 +14,31 @@ use std::collections::{BTreeMap, BTreeSet};
 use orgb_proto::Color;
 use serde::{Deserialize, Serialize};
 
+/// A named set of LEDs with one colour: a layer in the stack.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Group {
+    /// Stable within a device (survives reordering and renaming).
+    pub id: u32,
+    pub name: String,
+    pub leds: BTreeSet<usize>,
+    pub color: Color,
+    /// Hidden groups don't contribute (a quick way to compare with and without).
+    #[serde(default = "yes")]
+    pub visible: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
 /// The colour model for one device.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Lighting {
     /// Colour for every LED nothing else sets.
     pub base: Color,
+    /// Groups, lowest priority first.
+    pub groups: Vec<Group>,
     /// Individual LED colours, by LED index. Always on top.
     pub individual: BTreeMap<usize, Color>,
 }
@@ -39,12 +63,23 @@ impl Lighting {
             .filter(|(_, c)| **c != base)
             .map(|(i, c)| (i, *c))
             .collect();
-        Self { base, individual }
+        Self {
+            base,
+            groups: Vec::new(),
+            individual,
+        }
     }
 
     /// One colour per LED.
     pub fn flatten(&self, led_count: usize) -> Vec<Color> {
         let mut out = vec![self.base; led_count];
+        for g in self.groups.iter().filter(|g| g.visible) {
+            for &i in &g.leds {
+                if let Some(slot) = out.get_mut(i) {
+                    *slot = g.color;
+                }
+            }
+        }
         for (&i, &c) in &self.individual {
             if let Some(slot) = out.get_mut(i) {
                 *slot = c;
@@ -67,10 +102,79 @@ impl Lighting {
         }
     }
 
-    /// Changes every use of `from` (base and individual) to `to`.
+    /// Which layer decides an LED's colour.
+    pub fn source_of(&self, led: usize) -> Source {
+        if self.individual.contains_key(&led) {
+            return Source::Individual;
+        }
+        match self
+            .groups
+            .iter()
+            .rev()
+            .find(|g| g.visible && g.leds.contains(&led))
+        {
+            Some(g) => Source::Group(g.id),
+            None => Source::Base,
+        }
+    }
+
+    pub fn group(&self, id: u32) -> Option<&Group> {
+        self.groups.iter().find(|g| g.id == id)
+    }
+
+    pub fn group_mut(&mut self, id: u32) -> Option<&mut Group> {
+        self.groups.iter_mut().find(|g| g.id == id)
+    }
+
+    /// Adds a group on top of the others. Returns its id.
+    pub fn add_group(
+        &mut self,
+        name: impl Into<String>,
+        leds: impl IntoIterator<Item = usize>,
+        color: Color,
+    ) -> u32 {
+        let id = self.groups.iter().map(|g| g.id + 1).max().unwrap_or(1);
+        self.groups.push(Group {
+            id,
+            name: name.into(),
+            leds: leds.into_iter().collect(),
+            color,
+            visible: true,
+        });
+        id
+    }
+
+    pub fn remove_group(&mut self, id: u32) {
+        self.groups.retain(|g| g.id != id);
+    }
+
+    /// Moves a group up (towards the top of the stack, `delta` > 0) or down.
+    pub fn move_group(&mut self, id: u32, delta: i32) {
+        let Some(i) = self.groups.iter().position(|g| g.id == id) else {
+            return;
+        };
+        let j = (i as i32 + delta).clamp(0, self.groups.len() as i32 - 1) as usize;
+        let g = self.groups.remove(i);
+        self.groups.insert(j, g);
+    }
+
+    /// A name like "Group 3" that isn't taken.
+    pub fn next_group_name(&self) -> String {
+        (1..)
+            .map(|n| format!("Group {n}"))
+            .find(|n| !self.groups.iter().any(|g| &g.name == n))
+            .unwrap()
+    }
+
+    /// Changes every use of `from` (base, groups and individual) to `to`.
     pub fn replace_everywhere(&mut self, from: Color, to: Color) {
         if self.base == from {
             self.base = to;
+        }
+        for g in &mut self.groups {
+            if g.color == from {
+                g.color = to;
+            }
         }
         for c in self.individual.values_mut() {
             if *c == from {
@@ -80,11 +184,25 @@ impl Lighting {
         self.simplify();
     }
 
-    /// Drops individual colours equal to the base (they change nothing).
+    /// Drops individual colours that change nothing (equal to what's under them).
     pub fn simplify(&mut self) {
-        let base = self.base;
-        self.individual.retain(|_, c| *c != base);
+        let under = {
+            let mut copy = self.clone();
+            copy.individual.clear();
+            copy
+        };
+        let max = self.individual.keys().max().map_or(0, |m| m + 1);
+        let below = under.flatten(max);
+        self.individual.retain(|i, c| below.get(*i) != Some(c));
     }
+}
+
+/// Which layer an LED's colour comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    Base,
+    Group(u32),
+    Individual,
 }
 
 /// Colours in use on a device, most used first: `(colour, LED count)`.
@@ -215,6 +333,8 @@ impl<T: Clone + PartialEq> History<T> {
 pub struct DeviceEditor {
     pub lighting: Lighting,
     pub selection: Selection,
+    /// The group being edited: painting sets its colour instead of key colours.
+    pub active_group: Option<u32>,
     history: History<Lighting>,
     led_count: usize,
 }
@@ -228,6 +348,7 @@ impl DeviceEditor {
         Self {
             lighting: Lighting::from_colors(colors),
             selection: Selection::default(),
+            active_group: None,
             history: History::new(UNDO_LIMIT),
             led_count: colors.len(),
         }
@@ -259,8 +380,12 @@ impl DeviceEditor {
         self.lighting != before
     }
 
-    /// The colour to edit: the selected LEDs', or the base colour with nothing selected.
+    /// The colour to edit: the active group's, the selected LEDs', or the base colour
+    /// with nothing selected.
     pub fn target_color(&self) -> Color {
+        if let Some(g) = self.active_group.and_then(|id| self.lighting.group(id)) {
+            return g.color;
+        }
         let colors = self.colors();
         self.selection
             .iter()
@@ -269,11 +394,14 @@ impl DeviceEditor {
             .unwrap_or(self.lighting.base)
     }
 
-    /// Paints the selection, or the base colour with nothing selected.
+    /// Paints the active group, else the selection, else the base colour.
     pub fn paint(&mut self, color: Color, continuous: bool) -> bool {
         let sel: Vec<usize> = self.selection.iter().collect();
+        let group = self.active_group;
         let f = |l: &mut Lighting| {
-            if sel.is_empty() {
+            if let Some(g) = group.and_then(|id| l.group_mut(id)) {
+                g.color = color;
+            } else if sel.is_empty() {
                 l.base = color;
             } else {
                 l.set_leds(sel.iter().copied(), color);
@@ -286,10 +414,37 @@ impl DeviceEditor {
         }
     }
 
+    /// Makes the current selection a new group on top, in `color`. The keys' individual
+    /// colours are removed so the group shows. Returns the group's id.
+    pub fn group_from_selection(&mut self, color: Color) -> Option<u32> {
+        if self.selection.is_empty() {
+            return None;
+        }
+        let leds: Vec<usize> = self.selection.iter().collect();
+        let mut id = None;
+        self.change(|l| {
+            l.clear_leds(leds.iter().copied());
+            let name = l.next_group_name();
+            id = Some(l.add_group(name, leds, color));
+        });
+        self.active_group = id;
+        id
+    }
+
+    /// Drops the active group if it no longer exists (after undo, say).
+    fn fix_active_group(&mut self) {
+        if let Some(id) = self.active_group
+            && self.lighting.group(id).is_none()
+        {
+            self.active_group = None;
+        }
+    }
+
     pub fn undo(&mut self) -> bool {
         match self.history.undo(self.lighting.clone()) {
             Some(prev) => {
                 self.lighting = prev;
+                self.fix_active_group();
                 true
             }
             None => false,
@@ -300,6 +455,7 @@ impl DeviceEditor {
         match self.history.redo(self.lighting.clone()) {
             Some(next) => {
                 self.lighting = next;
+                self.fix_active_group();
                 true
             }
             None => false,

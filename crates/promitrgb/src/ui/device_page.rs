@@ -2,6 +2,7 @@
 
 use gpui_kit::component::button::{Button, ButtonGroup};
 use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use promitrgb_core::device::Device;
 use promitrgb_core::layout::{PhysicalLayout, layout_for};
@@ -92,8 +93,9 @@ pub fn render(
         .editor(&d.key)
         .map(|e| e.selection.clone())
         .unwrap_or_default();
+    let editable = app.per_led_active();
     let key_state = |led: usize| KeyState {
-        selected: selection.contains(led),
+        selected: editable && selection.contains(led),
     };
     let view = KeyboardView {
         device: d,
@@ -120,10 +122,22 @@ pub fn render(
             }
         }));
 
+    // Keep the speed slider on the active mode's speed when it changes elsewhere.
+    if let Some((i, m)) = app.active_mode() {
+        let tag = (d.key.clone(), i, m.speed);
+        if app.speed_synced.as_ref() != Some(&tag) {
+            app.sync_speed(&m, window, cx);
+            app.speed_synced = Some(tag);
+        }
+    }
+
     page()
         .child(header)
+        .child(super::mode_bar::render(app, d, cx))
         .child(div().flex().justify_center().child(board))
-        .child(super::palette::render(app, d, cx))
+        .when(editable || app.mode_color_slot().is_some(), |s| {
+            s.child(super::palette::render(app, d, cx))
+        })
         .child(
             div()
                 .text_xs()

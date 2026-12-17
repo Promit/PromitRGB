@@ -151,3 +151,71 @@ fn device_file_round_trip() {
     assert_eq!(DeviceFile::load(&dir, &key).palette.saved, vec![G]);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn groups_stack_between_base_and_individual() {
+    use promitrgb_core::edit::Source;
+    let mut l = Lighting {
+        base: K,
+        ..Default::default()
+    };
+    let a = l.add_group("A", [0, 1, 2], R);
+    let b = l.add_group("B", [2, 3], G);
+    l.set_leds([1], B);
+    assert_eq!(l.flatten(5), vec![R, B, G, G, K]);
+    assert_eq!(l.source_of(2), Source::Group(b));
+    assert_eq!(l.source_of(1), Source::Individual);
+    assert_eq!(l.source_of(4), Source::Base);
+    // Reorder: A on top now wins the overlap.
+    l.move_group(a, 1);
+    assert_eq!(l.flatten(5), vec![R, B, R, G, K]);
+    // Hidden groups don't count.
+    l.group_mut(a).unwrap().visible = false;
+    assert_eq!(l.flatten(5), vec![K, B, G, G, K]);
+    l.remove_group(b);
+    assert_eq!(l.flatten(5), vec![K, B, K, K, K]);
+    assert_eq!(l.next_group_name(), "Group 1");
+}
+
+#[test]
+fn individual_colours_equal_to_their_group_are_dropped() {
+    let mut l = Lighting {
+        base: K,
+        ..Default::default()
+    };
+    l.add_group("A", [0, 1], R);
+    l.set_leds([0], R);
+    l.set_leds([1], G);
+    l.simplify();
+    assert_eq!(l.individual.len(), 1);
+    assert_eq!(l.flatten(2), vec![R, G]);
+}
+
+#[test]
+fn editor_groups_from_selection_and_paints_them() {
+    let mut e = DeviceEditor::new(&[K; 4]);
+    e.selection.set([1, 2]);
+    e.paint(B, false);
+    let id = e.group_from_selection(R).unwrap();
+    assert_eq!(e.colors(), vec![K, R, R, K]);
+    assert!(e.lighting.individual.is_empty(), "keys now show the group");
+    assert_eq!(e.target_color(), R);
+    e.paint(G, false);
+    assert_eq!(e.lighting.group(id).unwrap().color, G);
+    assert_eq!(e.colors(), vec![K, G, G, K]);
+    e.undo();
+    e.undo();
+    assert!(e.active_group.is_none(), "group undone");
+    assert_eq!(e.colors(), vec![K, B, B, K]);
+}
+
+#[test]
+fn replace_everywhere_includes_groups() {
+    let mut l = Lighting {
+        base: K,
+        ..Default::default()
+    };
+    l.add_group("A", [0], R);
+    l.replace_everywhere(R, G);
+    assert_eq!(l.flatten(2), vec![G, K]);
+}

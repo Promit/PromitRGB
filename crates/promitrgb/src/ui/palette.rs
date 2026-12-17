@@ -116,7 +116,18 @@ pub fn render(app: &mut PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> i
         Some(e) => (e.selection.len(), e.can_undo(), e.can_redo()),
         None => (0, false, false),
     };
-    let target = if selected == 0 {
+    let per_led = app.per_led_active();
+    let active_group = app.editor(&key).and_then(|e| {
+        e.active_group
+            .and_then(|id| e.lighting.group(id).map(|g| g.name.clone()))
+    });
+    let target = if let Some(slot) = app.mode_color_slot() {
+        format!("Mode colour {}", slot + 1)
+    } else if !per_led {
+        "This mode has no colours to set".to_string()
+    } else if let Some(name) = active_group {
+        format!("Group \"{name}\" ({selected} keys)")
+    } else if selected == 0 {
         "Base colour: every key without a colour of its own".to_string()
     } else if let Some(c) = app.color_selection {
         format!(
@@ -211,13 +222,13 @@ pub fn render(app: &mut PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> i
         .w(size::PICKER_COLUMN)
         .flex_none()
         .child(heading("Colour", cx))
+        .child(ColorPicker::new(&app.picker))
         .child(
-            h_flex().gap_2().child(ColorPicker::new(&app.picker)).child(
-                div()
-                    .text_sm()
-                    .text_color(theme.muted_foreground)
-                    .child(target),
-            ),
+            div()
+                .w_full()
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .child(target),
         );
 
     v_flex()
@@ -227,7 +238,7 @@ pub fn render(app: &mut PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> i
         .border_1()
         .border_color(theme.border)
         .bg(theme.secondary)
-        .child(toolbar)
+        .when(per_led, |s| s.child(toolbar))
         .child(
             h_flex()
                 .items_start()
@@ -253,6 +264,7 @@ pub fn render(app: &mut PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> i
                             None,
                             cx,
                         )),
-                ),
+                )
+                .when(per_led, |s| s.child(super::layers::render(app, d, cx))),
         )
 }

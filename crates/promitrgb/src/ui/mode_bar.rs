@@ -1,0 +1,132 @@
+//! The device's hardware modes and the active mode's settings (speed, direction, its own
+//! colours). Changes apply live and are never saved to the device's memory.
+
+use gpui_kit::component::button::{Button, ButtonGroup};
+use gpui_kit::component::slider::Slider;
+use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use promitrgb_core::device::Device;
+use promitrgb_core::modes::{ModeControls, direction_name};
+
+use super::style::{led, size};
+use super::widgets::heading;
+use crate::app::PromitApp;
+
+pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl IntoElement {
+    let theme = cx.theme().clone();
+    let c = &d.controller;
+    let active = usize::try_from(c.active_mode).ok();
+    let mut modes = ButtonGroup::new("modes").outline().small();
+    for (i, m) in c.modes.iter().enumerate() {
+        modes = modes.child(
+            Button::new(("mode", i))
+                .label(m.name.clone())
+                .selected(active == Some(i))
+                .on_click(cx.listener(move |app, _, window, cx| app.set_mode(i, window, cx))),
+        );
+    }
+
+    let mut controls = h_flex()
+        .gap(size::SECTION_GAP * 1.5)
+        .items_center()
+        .flex_wrap();
+    if let Some(m) = active.and_then(|i| c.modes.get(i)) {
+        let ctl = ModeControls::of(m);
+        if let Some(n) = ctl.mode_colors.map(|_| m.colors.len()).filter(|n| *n > 0) {
+            let current = app.mode_color_index.min(n - 1);
+            let mut row = h_flex().gap_1().child(
+                div()
+                    .text_sm()
+                    .text_color(theme.muted_foreground)
+                    .child("Colour"),
+            );
+            for (slot, col) in m.colors.iter().enumerate() {
+                row = row.child(
+                    div()
+                        .id(("mode-color", slot))
+                        .size(size::PALETTE_SWATCH)
+                        .rounded(px(4.))
+                        .border_2()
+                        .border_color(if slot == current {
+                            theme.primary
+                        } else {
+                            theme.border
+                        })
+                        .bg(led(*col))
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |app, _, window, cx| {
+                            app.pick_mode_color(slot, window, cx)
+                        })),
+                );
+            }
+            controls = controls.child(
+                row.child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child("Set it with the colour picker or palette below"),
+                ),
+            );
+        }
+        if ctl.speed.is_some() {
+            controls = controls.child(
+                h_flex()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(theme.muted_foreground)
+                            .child("Speed"),
+                    )
+                    .child(div().w(size::MODE_SLIDER).child(Slider::new(&app.speed))),
+            );
+        }
+        if !ctl.directions.is_empty() {
+            let mut g = ButtonGroup::new("directions").outline().xsmall();
+            for (i, dir) in ctl.directions.iter().enumerate() {
+                let dir = *dir;
+                g = g.child(
+                    Button::new(("dir", i))
+                        .label(direction_name(dir))
+                        .selected(m.direction == dir)
+                        .on_click(
+                            cx.listener(move |app, _, _, cx| app.set_mode_direction(dir, cx)),
+                        ),
+                );
+            }
+            controls = controls.child(
+                h_flex()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(theme.muted_foreground)
+                            .child("Direction"),
+                    )
+                    .child(g),
+            );
+        }
+        if !ctl.per_led && ctl.is_empty() {
+            controls = controls.child(
+                div()
+                    .text_sm()
+                    .text_color(theme.muted_foreground)
+                    .child("Nothing to adjust in this mode."),
+            );
+        }
+    }
+
+    v_flex()
+        .gap(size::SMALL_GAP)
+        .child(heading("Mode", cx))
+        .child(h_flex().gap(size::SECTION_GAP).items_center().flex_wrap().child(modes).child(controls))
+        .when(!app.per_led_active(), |s| {
+            s.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child("Per-key colours and layers apply in per-key modes (Direct). The keyboard shows what OpenRGB reports."),
+            )
+        })
+}

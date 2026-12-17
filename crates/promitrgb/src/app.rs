@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use gpui_kit::component::color_picker::{ColorPickerEvent, ColorPickerState};
+use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::*;
 use promitrgb_core::backend::{BackendHandle, Command};
 use promitrgb_core::device::DeviceKey;
@@ -96,10 +97,17 @@ pub struct PromitApp {
     /// Devices already switched to their per-LED mode this session.
     pub direct_requested: HashSet<u32>,
     pub focus: FocusHandle,
+    /// Speed of the active mode, 0 (slowest) to 1 (fastest).
+    pub speed: Entity<SliderState>,
+    /// Which of the active mode's colours the picker edits.
+    pub mode_color_index: usize,
+    /// (device, mode, speed) the speed slider last showed, so it follows outside changes.
+    pub speed_synced: Option<(DeviceKey, usize, u32)>,
     _poll: Task<()>,
     _appearance: Option<Subscription>,
     _quit: Subscription,
     _picker: Subscription,
+    _speed: Subscription,
 }
 
 impl PromitApp {
@@ -139,6 +147,18 @@ impl PromitApp {
                 app.paint_from_picker(*c, window, cx);
             },
         );
+        let speed = cx.new(|_| {
+            SliderState::new()
+                .min(0.)
+                .max(1.)
+                .step(0.01)
+                .default_value(0.5)
+        });
+        let speed_sub = cx.subscribe(&speed, |app, _, ev: &SliderEvent, cx| {
+            if let SliderEvent::Release(v) = ev {
+                app.set_mode_speed(v.start(), cx);
+            }
+        });
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         Self {
@@ -155,6 +175,10 @@ impl PromitApp {
             direct_requested: HashSet::new(),
             focus,
             _picker: picker_sub,
+            speed,
+            mode_color_index: 0,
+            speed_synced: None,
+            _speed: speed_sub,
             _poll: poll,
             _appearance: Some(appearance),
             _quit: quit,

@@ -24,8 +24,13 @@ pub mod size {
     pub const PALETTE_SWATCH: Pixels = px(24.);
     /// At most this many colours in use are shown.
     pub const IN_USE_MAX: usize = 32;
-    pub const PICKER_COLUMN: Pixels = px(320.);
+    pub const PICKER_COLUMN: Pixels = px(240.);
     pub const PANEL_PADDING: Pixels = px(16.);
+    /// Layers column in the editing panel, and its colour chips.
+    pub const LAYERS_COLUMN: Pixels = px(340.);
+    pub const LAYER_CHIP: Pixels = px(16.);
+    /// Width of the mode speed slider.
+    pub const MODE_SLIDER: Pixels = px(200.);
     /// Keyboard view: pixels per key unit, scaled to fit between these.
     pub const KEY_UNIT_MIN: Pixels = px(26.);
     pub const KEY_UNIT_MAX: Pixels = px(58.);

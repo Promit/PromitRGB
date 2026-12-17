@@ -3,6 +3,8 @@
 pub mod activity_bar;
 pub mod device_page;
 pub mod keyboard;
+pub mod layers;
+pub mod mode_bar;
 pub mod page;
 pub mod palette;
 pub mod side_panel;

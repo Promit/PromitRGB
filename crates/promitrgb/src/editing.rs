@@ -33,7 +33,23 @@ impl PromitApp {
     }
 
     /// The colours to draw for a device: the edited ones while editing, else the device's.
+    /// What the keyboard view shows: the edited colours in per-key modes; in a mode with
+    /// its own colour (Static, Breathing) that colour on every key, as an approximation of
+    /// the effect; otherwise what OpenRGB reports.
     pub fn display_colors(&self, d: &Device) -> Vec<Color> {
+        let c = &d.controller;
+        if let Some(m) = usize::try_from(c.active_mode)
+            .ok()
+            .and_then(|i| c.modes.get(i))
+        {
+            let ctl = promitrgb_core::modes::ModeControls::of(m);
+            if !ctl.per_led {
+                return match (ctl.mode_colors, m.colors.first()) {
+                    (Some(_), Some(&first)) => vec![first; d.led_count()],
+                    _ => d.colors().to_vec(),
+                };
+            }
+        }
         match self.editors.get(&d.key) {
             Some(e) if e.colors().len() == d.led_count() => e.colors(),
             _ => d.colors().to_vec(),
@@ -98,11 +114,16 @@ impl PromitApp {
 
     /// Points the picker at the current target's colour (without painting).
     fn sync_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let target = self
-            .selected
-            .as_ref()
-            .and_then(|k| self.editors.get(k))
-            .map(|e| e.target_color());
+        let mode_color = self.mode_color_slot().and_then(|slot| {
+            self.active_mode()
+                .and_then(|(_, m)| m.colors.get(slot).copied())
+        });
+        let target = mode_color.or_else(|| {
+            self.selected
+                .as_ref()
+                .and_then(|k| self.editors.get(k))
+                .map(|e| e.target_color())
+        });
         let target = target.or_else(|| {
             let d = self.shown_device()?;
             let colors = d.colors();
@@ -126,6 +147,7 @@ impl PromitApp {
         let Some((_, e)) = self.editor_mut() else {
             return;
         };
+        e.active_group = None;
         if modifiers.shift || modifiers.control || modifiers.platform {
             e.selection.toggle(led);
         } else {
@@ -140,6 +162,7 @@ impl PromitApp {
         let Some((d, e)) = self.editor_mut() else {
             return;
         };
+        e.active_group = None;
         let n = d.led_count();
         e.selection.set(0..n);
         self.color_selection = None;
@@ -151,6 +174,7 @@ impl PromitApp {
         let Some((_, e)) = self.editor_mut() else {
             return;
         };
+        e.active_group = None;
         e.selection.clear();
         self.color_selection = None;
         self.sync_picker(window, cx);
@@ -168,6 +192,7 @@ impl PromitApp {
         let Some((_, e)) = self.editor_mut() else {
             return;
         };
+        e.active_group = None;
         let colors = e.colors();
         e.selection.select_color(&colors, color, add);
         self.color_selection = (!add).then_some(color);
@@ -193,6 +218,18 @@ impl PromitApp {
     }
 
     fn apply_paint(&mut self, color: Color, continuous: bool, cx: &mut Context<Self>) {
+        // In a mode with its own colours, the picker sets those instead.
+        if let Some(slot) = self.mode_color_slot() {
+            if !continuous && let Some(key) = self.selected.clone() {
+                self.device_file(&key).palette.used(color);
+                self.save_device_file(&key);
+            }
+            self.set_mode_color(slot, color, cx);
+            return;
+        }
+        if !self.per_led_active() {
+            return;
+        }
         let from = self.color_selection;
         let Some((d, e)) = self.editor_mut() else {
             return;
@@ -287,5 +324,112 @@ impl PromitApp {
         self.device_file(&key).palette.unsave(c);
         self.save_device_file(&key);
         cx.notify();
+    }
+}
+
+// ---- groups (layers) ----
+
+impl PromitApp {
+    /// Runs a change to the shown device's lighting as one undo step, then writes it.
+    fn change_lighting(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        f: impl FnOnce(&mut promitrgb_core::edit::Lighting),
+    ) {
+        let Some((_, e)) = self.editor_mut() else {
+            return;
+        };
+        if e.change(f) {
+            self.write_shown();
+            self.sync_picker(window, cx);
+            cx.notify();
+        }
+    }
+
+    /// Makes the selection a new group (on top), coloured with the current colour.
+    pub fn group_from_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let color = self.picker.read(cx).value().map(from_hsla);
+        let Some((_, e)) = self.editor_mut() else {
+            return;
+        };
+        let color = color.unwrap_or_else(|| e.target_color());
+        if e.group_from_selection(color).is_some() {
+            self.color_selection = None;
+            self.write_shown();
+            self.sync_picker(window, cx);
+            cx.notify();
+        }
+    }
+
+    /// Selects a group's keys and makes the picker edit the group's colour.
+    pub fn activate_group(&mut self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((_, e)) = self.editor_mut() else {
+            return;
+        };
+        let Some(g) = e.lighting.group(id) else {
+            return;
+        };
+        let leds: Vec<usize> = g.leds.iter().copied().collect();
+        e.selection.set(leds);
+        e.active_group = Some(id);
+        self.color_selection = None;
+        self.sync_picker(window, cx);
+        cx.notify();
+    }
+
+    pub fn toggle_group_visible(&mut self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
+        self.change_lighting(window, cx, |l| {
+            if let Some(g) = l.group_mut(id) {
+                g.visible = !g.visible;
+            }
+        });
+    }
+
+    pub fn move_group(&mut self, id: u32, delta: i32, window: &mut Window, cx: &mut Context<Self>) {
+        self.change_lighting(window, cx, |l| l.move_group(id, delta));
+    }
+
+    pub fn delete_group(&mut self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
+        self.change_lighting(window, cx, |l| l.remove_group(id));
+        if let Some((_, e)) = self.editor_mut()
+            && e.active_group == Some(id)
+        {
+            e.active_group = None;
+        }
+    }
+
+    /// Adds the selected keys to the active group.
+    pub fn add_selection_to_group(&mut self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((_, e)) = self.editor_mut() else {
+            return;
+        };
+        let sel: Vec<usize> = e.selection.iter().collect();
+        self.change_lighting(window, cx, |l| {
+            l.clear_leds(sel.iter().copied());
+            if let Some(g) = l.group_mut(id) {
+                g.leds.extend(sel);
+            }
+        });
+    }
+
+    /// Removes the selected keys from a group.
+    pub fn remove_selection_from_group(
+        &mut self,
+        id: u32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((_, e)) = self.editor_mut() else {
+            return;
+        };
+        let sel: Vec<usize> = e.selection.iter().collect();
+        self.change_lighting(window, cx, |l| {
+            if let Some(g) = l.group_mut(id) {
+                for i in sel {
+                    g.leds.remove(&i);
+                }
+            }
+        });
     }
 }

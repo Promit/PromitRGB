@@ -13,6 +13,7 @@
 mod app;
 mod assets;
 mod editing;
+mod modes;
 mod theme;
 mod ui;
 

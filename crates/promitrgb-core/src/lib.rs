@@ -9,6 +9,7 @@ pub mod device;
 pub mod edit;
 pub mod layout;
 pub mod live;
+pub mod modes;
 pub mod palette;
 pub mod server;
 pub mod settings;
