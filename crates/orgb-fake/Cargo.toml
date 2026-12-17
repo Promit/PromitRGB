@@ -1,0 +1,17 @@
+[package]
+name = "orgb-fake"
+description = "In-process fake OpenRGB SDK server for tests and mock backends"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+orgb-proto = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

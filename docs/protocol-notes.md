@@ -21,17 +21,35 @@ OpenRGB 1.0 and 1.1 both report protocol 6, and the SDK doc and its packet list 
 - **Removed in protocol 6:** `mode_value` and `led_value`. An LED is only its name.
 - **Device IDs:** protocol 6 uses unique controller IDs from the controller count response, not list indexes.
 
-## Open questions (assumed, to be confirmed by capture)
+## Settled by capture
 
-| Question | What the codec assumes | Status |
-| --- | --- | --- |
-| Does `data_size` count its own 4 bytes? | Encoder: yes. Decoder: accepts both, rejects anything else | Open |
-| Does the server ACK every client packet in protocol 6? | Client must tolerate ACKs at any time | Open |
-| `SET_CLIENT_HOSTNAME` (54) and `SET_SERVER_HOSTNAME` (55) payloads (undocumented) | NUL-terminated string, like the name packets | Open |
-| Order of the connection handshake (who sends name and flags first, when the server sends its name and flags) | Client sends version request, name, flags, then controller count | Open |
-| `RGBCONTROLLER_SIGNALUPDATE` with a full description: is there a nested `data_size`? | No: reason, then the Device Data block directly | Open |
-| `GET_LOG_BUFFER` response | Not modelled; arrives as `LOGGED_ENTRY` packets or `Unknown` | Open |
-| `i2c_smbus_info` entry layout | Kept as raw bytes | Not needed |
+Captured on 16 Dec 2026 from our OpenRGB build (`promit` branch, reports itself as "OpenRGB 1.1+ (git148)") with only the G815 enabled. The captures are in `fixtures/` (serial number redacted) and the replay tests in `crates/orgb-client/tests/client.rs` check the codec and the fake server against them.
+
+| Question | Answer |
+| --- | --- |
+| Does `data_size` count its own 4 bytes? | **Yes**, in everything the server sends (controller data, profile list, signal updates). Our encoder does the same, and re-encoding every captured server packet reproduces the server's bytes exactly. |
+| Does the server ACK client packets? | **Yes, every one**, including requests and `SET_CLIENT_NAME`. The ACK comes **after** the response when there is one. |
+| Handshake order | Client sends the version request; the server answers with its version, then `SET_SERVER_NAME`, then the ACK. Client name gets an ACK. Client flags get `SET_SERVER_FLAGS`, then the ACK. |
+| Request for an unknown controller ID | **Only an ACK (status OK)**, no response. The client treats "ACK before response" as "no such controller". |
+| Write packets (`UPDATELEDS`, `UPDATESINGLELED`) | ACK, then `RGBCONTROLLER_SIGNALUPDATE` (reason `UpdateLeds`, all colours) sent to every client, **including the one that made the change**. |
+| `UPDATELEDS` with the wrong number of colours | ACK with status OK; no error is reported. The client must get the count right itself. |
+| `SIGNALUPDATE` layout | `data_size` (counts itself), reason, then for `UpdateLeds` a `u16` count and colours. Descriptions for other reasons are assumed to follow directly (not yet captured). |
+| Controller unique IDs | Start at 0. |
+
+## Still open
+
+| Question | What the codec assumes |
+| --- | --- |
+| `SET_CLIENT_HOSTNAME` (54) and `SET_SERVER_HOSTNAME` (55) payloads (undocumented) | NUL-terminated string, like the name packets |
+| `SIGNALUPDATE` for reasons other than `UpdateLeds` | Reason, then the Device Data block directly |
+| `GET_LOG_BUFFER` response | Not modelled; arrives as `LOGGED_ENTRY` packets or `Unknown` |
+| `i2c_smbus_info` entry layout | Kept as raw bytes (not needed) |
+
+## The G815 as OpenRGB describes it
+
+- One zone, "Keyboard", type Matrix, 117 LEDs, matrix map 7 rows by 27 columns, no segments, no per-zone modes.
+- Modes: Direct (per-LED), Static (1 colour), Off, Cycle (speed 200 to 10, inverted), Breathing (speed, 1 colour). No mode reports brightness.
+- LED names are "Key: X" plus "Logo", "Lighting" (the brightness key) and "Key: G1" to "Key: G5". The list includes ISO keys ("Key: #", "Key: \\ (ISO)") even on an ANSI board; the matrix map decides which are placed.
 
 ## Doc errata noticed
 

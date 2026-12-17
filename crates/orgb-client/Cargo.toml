@@ -1,0 +1,23 @@
+[package]
+name = "orgb-client"
+description = "Blocking OpenRGB SDK client (protocol 6) on std::net and threads"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+orgb-proto = { workspace = true }
+thiserror = { workspace = true }
+log = { workspace = true }
+
+[dev-dependencies]
+orgb-fake = { workspace = true }
+orgb-proto = { workspace = true, features = ["serde"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

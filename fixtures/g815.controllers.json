@@ -1,0 +1,1257 @@
+[
+ [
+  0,
+  {
+   "device_type": "Keyboard",
+   "name": "Logitech G815 RGB Mechanical Gaming Keyboard",
+   "vendor": "Logitech",
+   "description": "Logitech G815 Keyboard Device",
+   "version": "",
+   "serial": "XXXXXXXXXXXX",
+   "location": "",
+   "active_mode": 0,
+   "modes": [
+    {
+     "name": "Direct",
+     "flags": "HAS_PER_LED_COLOR",
+     "speed_min": 0,
+     "speed_max": 0,
+     "brightness_min": 0,
+     "brightness_max": 0,
+     "colors_min": 0,
+     "colors_max": 0,
+     "speed": 0,
+     "brightness": 0,
+     "direction": "Left",
+     "color_mode": "PerLed",
+     "colors": []
+    },
+    {
+     "name": "Static",
+     "flags": "HAS_MODE_SPECIFIC_COLOR",
+     "speed_min": 0,
+     "speed_max": 0,
+     "brightness_min": 0,
+     "brightness_max": 0,
+     "colors_min": 1,
+     "colors_max": 1,
+     "speed": 0,
+     "brightness": 0,
+     "direction": "Left",
+     "color_mode": "ModeSpecific",
+     "colors": [
+      {
+       "r": 0,
+       "g": 0,
+       "b": 0
+      }
+     ]
+    },
+    {
+     "name": "Off",
+     "flags": "",
+     "speed_min": 0,
+     "speed_max": 0,
+     "brightness_min": 0,
+     "brightness_max": 0,
+     "colors_min": 0,
+     "colors_max": 0,
+     "speed": 0,
+     "brightness": 0,
+     "direction": "Left",
+     "color_mode": "None",
+     "colors": []
+    },
+    {
+     "name": "Cycle",
+     "flags": "HAS_SPEED",
+     "speed_min": 200,
+     "speed_max": 10,
+     "brightness_min": 0,
+     "brightness_max": 0,
+     "colors_min": 0,
+     "colors_max": 0,
+     "speed": 50,
+     "brightness": 0,
+     "direction": "Left",
+     "color_mode": "None",
+     "colors": []
+    },
+    {
+     "name": "Breathing",
+     "flags": "HAS_SPEED | HAS_MODE_SPECIFIC_COLOR",
+     "speed_min": 200,
+     "speed_max": 10,
+     "brightness_min": 0,
+     "brightness_max": 0,
+     "colors_min": 1,
+     "colors_max": 1,
+     "speed": 50,
+     "brightness": 0,
+     "direction": "Left",
+     "color_mode": "ModeSpecific",
+     "colors": [
+      {
+       "r": 0,
+       "g": 0,
+       "b": 0
+      }
+     ]
+    }
+   ],
+   "zones": [
+    {
+     "name": "Keyboard",
+     "kind": "Matrix",
+     "leds_min": 117,
+     "leds_max": 117,
+     "leds_count": 117,
+     "matrix_map": {
+      "height": 7,
+      "width": 27,
+      "cells": [
+       110,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       111,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       37,
+       4294967295,
+       54,
+       55,
+       56,
+       57,
+       4294967295,
+       58,
+       59,
+       60,
+       61,
+       4294967295,
+       62,
+       63,
+       64,
+       65,
+       4294967295,
+       66,
+       67,
+       68,
+       4294967295,
+       106,
+       107,
+       108,
+       109,
+       112,
+       4294967295,
+       49,
+       26,
+       27,
+       28,
+       29,
+       30,
+       31,
+       32,
+       33,
+       34,
+       35,
+       4294967295,
+       41,
+       42,
+       38,
+       4294967295,
+       4294967295,
+       69,
+       70,
+       71,
+       4294967295,
+       79,
+       80,
+       81,
+       82,
+       113,
+       4294967295,
+       39,
+       4294967295,
+       16,
+       22,
+       4,
+       17,
+       4294967295,
+       19,
+       24,
+       20,
+       8,
+       14,
+       15,
+       43,
+       44,
+       45,
+       4294967295,
+       72,
+       73,
+       74,
+       4294967295,
+       91,
+       92,
+       93,
+       83,
+       114,
+       4294967295,
+       53,
+       4294967295,
+       0,
+       18,
+       3,
+       5,
+       4294967295,
+       6,
+       7,
+       9,
+       10,
+       11,
+       47,
+       48,
+       46,
+       36,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       88,
+       89,
+       90,
+       4294967295,
+       115,
+       4294967295,
+       99,
+       96,
+       25,
+       23,
+       2,
+       21,
+       4294967295,
+       1,
+       4294967295,
+       13,
+       12,
+       50,
+       51,
+       52,
+       103,
+       4294967295,
+       4294967295,
+       4294967295,
+       78,
+       4294967295,
+       4294967295,
+       85,
+       86,
+       87,
+       84,
+       116,
+       4294967295,
+       98,
+       101,
+       100,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       40,
+       4294967295,
+       4294967295,
+       4294967295,
+       4294967295,
+       104,
+       105,
+       97,
+       102,
+       4294967295,
+       76,
+       77,
+       75,
+       4294967295,
+       94,
+       4294967295,
+       95,
+       4294967295
+      ]
+     },
+     "segments": [],
+     "flags": "",
+     "active_mode": -1,
+     "modes": [],
+     "display_name": ""
+    }
+   ],
+   "leds": [
+    {
+     "name": "Key: A"
+    },
+    {
+     "name": "Key: B"
+    },
+    {
+     "name": "Key: C"
+    },
+    {
+     "name": "Key: D"
+    },
+    {
+     "name": "Key: E"
+    },
+    {
+     "name": "Key: F"
+    },
+    {
+     "name": "Key: G"
+    },
+    {
+     "name": "Key: H"
+    },
+    {
+     "name": "Key: I"
+    },
+    {
+     "name": "Key: J"
+    },
+    {
+     "name": "Key: K"
+    },
+    {
+     "name": "Key: L"
+    },
+    {
+     "name": "Key: M"
+    },
+    {
+     "name": "Key: N"
+    },
+    {
+     "name": "Key: O"
+    },
+    {
+     "name": "Key: P"
+    },
+    {
+     "name": "Key: Q"
+    },
+    {
+     "name": "Key: R"
+    },
+    {
+     "name": "Key: S"
+    },
+    {
+     "name": "Key: T"
+    },
+    {
+     "name": "Key: U"
+    },
+    {
+     "name": "Key: V"
+    },
+    {
+     "name": "Key: W"
+    },
+    {
+     "name": "Key: X"
+    },
+    {
+     "name": "Key: Y"
+    },
+    {
+     "name": "Key: Z"
+    },
+    {
+     "name": "Key: 1"
+    },
+    {
+     "name": "Key: 2"
+    },
+    {
+     "name": "Key: 3"
+    },
+    {
+     "name": "Key: 4"
+    },
+    {
+     "name": "Key: 5"
+    },
+    {
+     "name": "Key: 6"
+    },
+    {
+     "name": "Key: 7"
+    },
+    {
+     "name": "Key: 8"
+    },
+    {
+     "name": "Key: 9"
+    },
+    {
+     "name": "Key: 0"
+    },
+    {
+     "name": "Key: Enter"
+    },
+    {
+     "name": "Key: Escape"
+    },
+    {
+     "name": "Key: Backspace"
+    },
+    {
+     "name": "Key: Tab"
+    },
+    {
+     "name": "Key: Space"
+    },
+    {
+     "name": "Key: -"
+    },
+    {
+     "name": "Key: ="
+    },
+    {
+     "name": "Key: ["
+    },
+    {
+     "name": "Key: ]"
+    },
+    {
+     "name": "Key: \\ (ANSI)"
+    },
+    {
+     "name": "Key: #"
+    },
+    {
+     "name": "Key: ;"
+    },
+    {
+     "name": "Key: '"
+    },
+    {
+     "name": "Key: `"
+    },
+    {
+     "name": "Key: ,"
+    },
+    {
+     "name": "Key: ."
+    },
+    {
+     "name": "Key: /"
+    },
+    {
+     "name": "Key: Caps Lock"
+    },
+    {
+     "name": "Key: F1"
+    },
+    {
+     "name": "Key: F2"
+    },
+    {
+     "name": "Key: F3"
+    },
+    {
+     "name": "Key: F4"
+    },
+    {
+     "name": "Key: F5"
+    },
+    {
+     "name": "Key: F6"
+    },
+    {
+     "name": "Key: F7"
+    },
+    {
+     "name": "Key: F8"
+    },
+    {
+     "name": "Key: F9"
+    },
+    {
+     "name": "Key: F10"
+    },
+    {
+     "name": "Key: F11"
+    },
+    {
+     "name": "Key: F12"
+    },
+    {
+     "name": "Key: Print Screen"
+    },
+    {
+     "name": "Key: Scroll Lock"
+    },
+    {
+     "name": "Key: Pause/Break"
+    },
+    {
+     "name": "Key: Insert"
+    },
+    {
+     "name": "Key: Home"
+    },
+    {
+     "name": "Key: Page Up"
+    },
+    {
+     "name": "Key: Delete"
+    },
+    {
+     "name": "Key: End"
+    },
+    {
+     "name": "Key: Page Down"
+    },
+    {
+     "name": "Key: Right Arrow"
+    },
+    {
+     "name": "Key: Left Arrow"
+    },
+    {
+     "name": "Key: Down Arrow"
+    },
+    {
+     "name": "Key: Up Arrow"
+    },
+    {
+     "name": "Key: Num Lock"
+    },
+    {
+     "name": "Key: Number Pad /"
+    },
+    {
+     "name": "Key: Number Pad *"
+    },
+    {
+     "name": "Key: Number Pad -"
+    },
+    {
+     "name": "Key: Number Pad +"
+    },
+    {
+     "name": "Key: Number Pad Enter"
+    },
+    {
+     "name": "Key: Number Pad 1"
+    },
+    {
+     "name": "Key: Number Pad 2"
+    },
+    {
+     "name": "Key: Number Pad 3"
+    },
+    {
+     "name": "Key: Number Pad 4"
+    },
+    {
+     "name": "Key: Number Pad 5"
+    },
+    {
+     "name": "Key: Number Pad 6"
+    },
+    {
+     "name": "Key: Number Pad 7"
+    },
+    {
+     "name": "Key: Number Pad 8"
+    },
+    {
+     "name": "Key: Number Pad 9"
+    },
+    {
+     "name": "Key: Number Pad 0"
+    },
+    {
+     "name": "Key: Number Pad ."
+    },
+    {
+     "name": "Key: \\ (ISO)"
+    },
+    {
+     "name": "Key: Menu"
+    },
+    {
+     "name": "Key: Left Control"
+    },
+    {
+     "name": "Key: Left Shift"
+    },
+    {
+     "name": "Key: Left Alt"
+    },
+    {
+     "name": "Key: Left Windows"
+    },
+    {
+     "name": "Key: Right Control"
+    },
+    {
+     "name": "Key: Right Shift"
+    },
+    {
+     "name": "Key: Right Alt"
+    },
+    {
+     "name": "Key: Right Windows"
+    },
+    {
+     "name": "Key: Media Previous"
+    },
+    {
+     "name": "Key: Media Play/Pause"
+    },
+    {
+     "name": "Key: Media Next"
+    },
+    {
+     "name": "Key: Media Mute"
+    },
+    {
+     "name": "Logo"
+    },
+    {
+     "name": "Lighting"
+    },
+    {
+     "name": "Key: G1"
+    },
+    {
+     "name": "Key: G2"
+    },
+    {
+     "name": "Key: G3"
+    },
+    {
+     "name": "Key: G4"
+    },
+    {
+     "name": "Key: G5"
+    }
+   ],
+   "colors": [
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    },
+    {
+     "r": 0,
+     "g": 0,
+     "b": 0
+    }
+   ],
+   "led_display_names": [],
+   "flags": "LOCAL",
+   "display_name": "",
+   "configuration": ""
+  }
+ ]
+]
