@@ -1,0 +1,23 @@
+[package]
+name = "orgb-proto"
+description = "Sans-IO encoder and decoder for the OpenRGB SDK network protocol (version 6)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[features]
+default = []
+serde = ["dep:serde", "bitflags/serde"]
+
+[dependencies]
+bitflags = { workspace = true }
+serde = { workspace = true, optional = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true
