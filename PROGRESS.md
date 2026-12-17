@@ -2,7 +2,7 @@
 
 Working log for the unsupervised build. The plan is `../docs/promitrgb-plan.md` and the run rules are `../docs/run-rules.md` (both in the PromitRGB folder, outside this repo).
 
-**Status:** in progress. Current milestone: M4.
+**Status:** in progress. Current milestone: M5.
 
 ## How to check the tree
 
@@ -21,8 +21,8 @@ cargo deny check licenses bans sources
 | M1 Client and dump | `m1-client` | Done, tag `m1` | `orgb-client` (blocking, threads), `orgb-fake` (fake server), `promitrgb-dump`; real G815 captures in `fixtures/`; live smoke test passed |
 | M2 App skeleton and themes | `m2-app` | Done, tag `m2` | `promitrgb-core` (UI-free state, mock backend), `promitrgb` app: activity bar, device list, device and settings pages, status bar, themed title bar; PromitRGB Light/Dark + System |
 | M3 Live connection | `m3-live` | Done, tag `m3` | `LiveBackend`: find server, else launch OpenRGB `--server` (no window), reconnect, follow notifications; stops only a server it started. Verified with the real G815 both ways |
-| M4 Keyboard view | `m4-keyboard` | Next | |
-| M5 Editing and palette | | | |
+| M4 Keyboard view | `m4-keyboard` | Done, tag `m4` | `layout.rs`: standard ANSI/ISO keyboard by key name, matrix grid and LED strip fallbacks; GPUI keyboard view scaled to fit; ANSI/ISO toggle per device |
+| M5 Editing and palette | `m5-editing` | Next | |
 | M6 Layers and modes | | | |
 | M7 Presets | | | |
 
@@ -51,6 +51,9 @@ Choices the plan didn't settle, made so work could continue. All are easy to rev
 - **Launching OpenRGB:** only when nothing answers at the configured address and `launch_server` is on (default). Looks for `openrgb_path` from settings, then the usual install folders, then PATH. Arguments: `--server --server-host <ip> --server-port <port>` plus `openrgb_args` from settings. On Windows it starts with no console window.
 - **Stopping it:** the backend keeps the child process handle and kills exactly that process when the app quits (closing the window quits). A server that was already running is never stopped. Checked against our OpenRGB build in both cases.
 - **After a mode change** the live backend re-reads that device, so the UI is right even if a server doesn't send a description update.
+
+- **Keyboard drawing:** the G815's matrix map doesn't match physical key positions (columns drift between rows), so keyboards whose LEDs mostly carry OpenRGB's standard key names are drawn from a built-in full-size ANSI/ISO geometry instead. G-keys go in a column on the left, media keys above the number pad, the logo top left, other extras top right. Other devices use the matrix map as a grid, or a row of LEDs per zone. All of it is behind a `LayoutSource` trait, so user layout files can slot in ahead later.
+- **ANSI vs ISO:** a per-device toggle on the device page (default ANSI); keys that only exist on the other shape are hidden but keep their colours.
 
 ## Deferred
 

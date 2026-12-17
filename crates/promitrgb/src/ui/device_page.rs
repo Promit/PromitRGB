@@ -1,0 +1,118 @@
+//! The page for one device: header, then the device drawn with its current colours.
+
+use gpui_kit::component::button::{Button, ButtonGroup};
+use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::*;
+use promitrgb_core::device::Device;
+use promitrgb_core::layout::{PhysicalLayout, layout_for};
+
+use super::keyboard::{KeyState, KeyboardView, unit_for};
+use super::page::page;
+use super::side_panel::device_icon;
+use super::style::{DeviceColors, size};
+use super::widgets::icon;
+use crate::app::PromitApp;
+
+pub fn render(
+    app: &PromitApp,
+    d: &Device,
+    window: &mut Window,
+    cx: &mut Context<PromitApp>,
+) -> impl IntoElement {
+    let theme = cx.theme().clone();
+    let c = &d.controller;
+    let physical = app.physical_layout(&d.key);
+    let layout = layout_for(d, physical);
+    let mode = usize::try_from(c.active_mode)
+        .ok()
+        .and_then(|i| c.modes.get(i))
+        .map(|m| m.name.clone())
+        .unwrap_or_default();
+
+    let shape_toggle = (layout.source == "standard keyboard").then(|| {
+        let key = d.key.clone();
+        let button = |id: &'static str,
+                      label: &'static str,
+                      value: PhysicalLayout,
+                      cx: &mut Context<PromitApp>| {
+            let key = key.clone();
+            Button::new(id)
+                .label(label)
+                .selected(physical == value)
+                .on_click(
+                    cx.listener(move |app, _, _, cx| app.set_physical_layout(&key, value, cx)),
+                )
+        };
+        ButtonGroup::new("physical-layout")
+            .outline()
+            .small()
+            .child(button("layout-ansi", "ANSI", PhysicalLayout::Ansi, cx))
+            .child(button("layout-iso", "ISO", PhysicalLayout::Iso, cx))
+    });
+
+    let header = h_flex()
+        .gap_3()
+        .child(
+            icon(device_icon(d.device_type()))
+                .size_8()
+                .text_color(theme.muted_foreground),
+        )
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    div()
+                        .text_xl()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .truncate()
+                        .child(d.name().to_string()),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.muted_foreground)
+                        .child(format!(
+                            "{} · {} LEDs · mode: {mode}",
+                            c.vendor,
+                            d.led_count()
+                        )),
+                ),
+        )
+        .children(shape_toggle);
+
+    // Width left for the drawing: window minus the side bars and page padding.
+    let available = window.viewport_size().width
+        - size::ACTIVITY_BAR_WIDTH
+        - size::SIDE_PANEL_WIDTH
+        - size::PAGE_PADDING * 2.;
+    let unit = unit_for(&layout, available);
+    let no_state = |_: usize| KeyState::default();
+    let view = KeyboardView {
+        device: d,
+        layout: &layout,
+        colors: &c.colors,
+        unit,
+        colors_theme: DeviceColors::from_theme(&theme),
+        key_state: &no_state,
+    };
+    let board = view.render(|_, key| key);
+
+    page()
+        .child(header)
+        .child(div().flex().justify_center().child(board))
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(format!(
+                    "Layout: {}{}",
+                    layout.source,
+                    if layout.hidden.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" · {} LEDs not shown", layout.hidden.len())
+                    }
+                )),
+        )
+}

@@ -21,7 +21,16 @@ pub mod size {
     pub const ROW_HEIGHT: Pixels = px(28.);
     pub const SMALL_GAP: Pixels = px(6.);
     /// Colour swatches in lists and palettes.
+    #[allow(dead_code)] // palette (M5)
     pub const SWATCH: Pixels = px(14.);
+    /// Keyboard view: pixels per key unit, scaled to fit between these.
+    pub const KEY_UNIT_MIN: Pixels = px(26.);
+    pub const KEY_UNIT_MAX: Pixels = px(58.);
+    /// Space between keys, as a fraction of a key unit.
+    pub const KEY_GAP_FRACTION: f32 = 0.08;
+    pub const KEY_RADIUS: Pixels = px(5.);
+    pub const KEYBOARD_PADDING: Pixels = px(14.);
+    pub const KEYBOARD_RADIUS: Pixels = px(12.);
     /// Window size on first launch.
     pub const WINDOW_WIDTH: Pixels = px(1280.);
     pub const WINDOW_HEIGHT: Pixels = px(800.);
@@ -29,7 +38,6 @@ pub mod size {
 
 /// Colours for the keyboard view and LED swatches, which the component theme doesn't
 /// cover. Built from the active theme each render, so they follow light and dark.
-#[allow(dead_code)] // used by the keyboard view (M4)
 #[derive(Debug, Clone, Copy)]
 pub struct DeviceColors {
     /// The keyboard body behind the keys.
@@ -41,12 +49,12 @@ pub struct DeviceColors {
     /// Outline of selected keys.
     pub selection: Hsla,
     /// Outline of the key under the pointer.
+    #[allow(dead_code)] // hover highlight arrives with editing (M5)
     pub hover: Hsla,
     /// How an LED that is off (black) is shown, so it stays visible against the chassis.
     pub led_off: Hsla,
 }
 
-#[allow(dead_code)]
 impl DeviceColors {
     pub fn from_theme(theme: &Theme) -> Self {
         if theme.is_dark() {

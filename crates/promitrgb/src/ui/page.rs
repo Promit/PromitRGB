@@ -1,14 +1,12 @@
 //! The main area: the page for the selected section.
 
 use gpui_kit::component::button::{Button, ButtonGroup};
-use gpui_kit::component::{ActiveTheme as _, Selectable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Selectable as _, v_flex};
 use gpui_kit::*;
-use promitrgb_core::device::Device;
 use promitrgb_core::settings::ThemeChoice;
 
-use super::side_panel::device_icon;
 use super::style::size;
-use super::widgets::{heading, icon, swatch};
+use super::widgets::{heading, icon};
 use crate::app::{PromitApp, Section};
 
 pub fn render(
@@ -16,10 +14,9 @@ pub fn render(
     window: &mut Window,
     cx: &mut Context<PromitApp>,
 ) -> impl IntoElement {
-    let _ = window;
     let body: AnyElement = match app.section {
         Section::Devices => match app.selected.as_ref().and_then(|k| app.store.by_key(k)) {
-            Some(d) => device_page(d, cx).into_any_element(),
+            Some(d) => super::device_page::render(app, d, window, cx).into_any_element(),
             None => empty(
                 "No device selected",
                 "Devices found by OpenRGB appear on the left.",
@@ -65,64 +62,8 @@ fn empty(title: &str, text: &str, cx: &App) -> impl IntoElement {
         )
 }
 
-fn page() -> Div {
+pub fn page() -> Div {
     v_flex().p(size::PAGE_PADDING).gap(size::SECTION_GAP)
-}
-
-fn device_page(d: &Device, cx: &mut Context<PromitApp>) -> impl IntoElement {
-    let theme = cx.theme().clone();
-    let c = &d.controller;
-    let mode = usize::try_from(c.active_mode)
-        .ok()
-        .and_then(|i| c.modes.get(i))
-        .map(|m| m.name.clone())
-        .unwrap_or_default();
-    let header = h_flex()
-        .gap_3()
-        .child(
-            icon(device_icon(d.device_type()))
-                .size_8()
-                .text_color(theme.muted_foreground),
-        )
-        .child(
-            v_flex()
-                .child(
-                    div()
-                        .text_xl()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(d.name().to_string()),
-                )
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(theme.muted_foreground)
-                        .child(format!(
-                            "{} · {} LEDs · mode: {mode}",
-                            c.vendor,
-                            d.led_count()
-                        )),
-                ),
-        );
-    let mut zones = v_flex().gap(size::SECTION_GAP);
-    let starts = c.zone_start_indices();
-    for (zi, z) in c.zones.iter().enumerate() {
-        let start = starts[zi];
-        let end = (start + z.leds_count as usize).min(c.colors.len());
-        let swatches = h_flex()
-            .flex_wrap()
-            .gap_1()
-            .children(c.colors[start..end].iter().map(|col| swatch(*col, cx)));
-        zones = zones.child(
-            v_flex()
-                .gap(size::SMALL_GAP)
-                .child(heading(
-                    format!("{} · {} LEDs", z.shown_name(), z.leds_count),
-                    cx,
-                ))
-                .child(swatches),
-        );
-    }
-    page().child(header).child(zones)
 }
 
 fn settings_page(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoElement {

@@ -12,6 +12,7 @@ pub fn icon(path: &'static str) -> Icon {
 }
 
 /// A small square showing one colour.
+#[allow(dead_code)] // palette (M5)
 pub fn swatch(c: Color, cx: &App) -> Div {
     div()
         .size(size::SWATCH)

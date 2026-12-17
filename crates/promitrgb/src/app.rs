@@ -8,6 +8,7 @@ use std::time::Duration;
 use gpui_kit::*;
 use promitrgb_core::backend::{BackendHandle, Command};
 use promitrgb_core::device::DeviceKey;
+use promitrgb_core::layout::PhysicalLayout;
 use promitrgb_core::settings::{Settings, ThemeChoice};
 use promitrgb_core::store::DeviceStore;
 
@@ -127,6 +128,28 @@ impl PromitApp {
     pub fn select_device(&mut self, key: DeviceKey, cx: &mut Context<Self>) {
         self.selected = Some(key);
         self.section = Section::Devices;
+        cx.notify();
+    }
+
+    /// ANSI or ISO for a keyboard (ANSI unless the user chose otherwise).
+    pub fn physical_layout(&self, key: &DeviceKey) -> PhysicalLayout {
+        self.settings
+            .physical_layouts
+            .get(&key.file_stem())
+            .copied()
+            .unwrap_or_default()
+    }
+
+    pub fn set_physical_layout(
+        &mut self,
+        key: &DeviceKey,
+        layout: PhysicalLayout,
+        cx: &mut Context<Self>,
+    ) {
+        self.settings
+            .physical_layouts
+            .insert(key.file_stem(), layout);
+        self.save_settings();
         cx.notify();
     }
 

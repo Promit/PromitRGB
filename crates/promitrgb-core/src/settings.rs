@@ -1,8 +1,11 @@
 //! App settings and where PromitRGB keeps its files.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+
+use crate::layout::PhysicalLayout;
 
 /// Light, dark, or follow the operating system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -32,6 +35,8 @@ pub struct Settings {
     pub openrgb_args: Vec<String>,
     /// Start OpenRGB if no server is found.
     pub launch_server: bool,
+    /// ANSI or ISO per keyboard, by device file stem (`DeviceKey::file_stem`).
+    pub physical_layouts: BTreeMap<String, PhysicalLayout>,
 }
 
 impl Default for Settings {
@@ -44,6 +49,7 @@ impl Default for Settings {
             openrgb_path: None,
             openrgb_args: Vec::new(),
             launch_server: true,
+            physical_layouts: BTreeMap::new(),
         }
     }
 }

@@ -1,0 +1,102 @@
+//! Draws a device's layout: each LED as a key (or dot) in its current colour.
+//!
+//! Positions come from `promitrgb_core::layout`, in key units; this module only scales
+//! them to pixels and paints. Selection and editing attach to the keys by LED index.
+
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use promitrgb_core::Color;
+use promitrgb_core::device::Device;
+use promitrgb_core::layout::DeviceLayout;
+
+use super::style::{DeviceColors, led, size};
+
+/// Pixels per key unit, chosen to fit `available` width within the style's limits.
+pub fn unit_for(layout: &DeviceLayout, available: Pixels) -> Pixels {
+    if layout.width <= 0. {
+        return size::KEY_UNIT_MAX;
+    }
+    let fit = (available - size::KEYBOARD_PADDING * 2.) / layout.width;
+    fit.clamp(size::KEY_UNIT_MIN, size::KEY_UNIT_MAX)
+}
+
+/// Relative brightness, 0..1, for choosing a readable label colour.
+fn luminance(c: Color) -> f32 {
+    (0.2126 * c.r as f32 + 0.7152 * c.g as f32 + 0.0722 * c.b as f32) / 255.
+}
+
+/// What the keyboard view needs to know about each key besides its colour.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct KeyState {
+    pub selected: bool,
+}
+
+pub struct KeyboardView<'a> {
+    pub device: &'a Device,
+    pub layout: &'a DeviceLayout,
+    /// The colours to show (the device's, or an edited preview).
+    pub colors: &'a [Color],
+    pub unit: Pixels,
+    pub colors_theme: DeviceColors,
+    pub key_state: &'a dyn Fn(usize) -> KeyState,
+}
+
+impl KeyboardView<'_> {
+    /// The keyboard as an element. `on_key` builds each key's interactive wrapper.
+    pub fn render(
+        self,
+        mut wrap: impl FnMut(usize, Stateful<Div>) -> Stateful<Div>,
+    ) -> impl IntoElement {
+        let u = self.unit;
+        let gap = (u * size::KEY_GAP_FRACTION).max(px(2.));
+        let t = self.colors_theme;
+        let mut board = div()
+            .relative()
+            .w(u * self.layout.width + size::KEYBOARD_PADDING * 2.)
+            .h(u * self.layout.height + size::KEYBOARD_PADDING * 2.)
+            .rounded(size::KEYBOARD_RADIUS)
+            .bg(t.chassis)
+            .flex_none();
+        let label_size = (u * 0.28).clamp(px(9.), px(14.));
+        for k in &self.layout.keys {
+            let color = self.colors.get(k.led).copied().unwrap_or(Color::BLACK);
+            let off = color == Color::BLACK;
+            let state = (self.key_state)(k.led);
+            let label_color = if off || luminance(color) < 0.55 {
+                t.key_label
+            } else {
+                hsla(0., 0., 0.08, 1.)
+            };
+            let top = if off { t.led_off } else { led(color) };
+            let key = div()
+                .id(("key", k.led))
+                .absolute()
+                .left(size::KEYBOARD_PADDING + u * k.x + gap / 2.)
+                .top(size::KEYBOARD_PADDING + u * k.y + gap / 2.)
+                .w(u * k.w - gap)
+                .h(u * k.h - gap)
+                .rounded(size::KEY_RADIUS)
+                .bg(t.keycap)
+                .border_1()
+                .border_color(t.keycap_border)
+                .p(px(2.))
+                .when(state.selected, |s| s.border_2().border_color(t.selection))
+                .child(
+                    div()
+                        .size_full()
+                        .rounded(size::KEY_RADIUS * 0.75)
+                        .bg(top)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .overflow_hidden()
+                        .text_size(label_size)
+                        .text_color(label_color)
+                        .child(k.label.clone()),
+                );
+            board = board.child(wrap(k.led, key));
+        }
+        let _ = self.device;
+        board
+    }
+}
