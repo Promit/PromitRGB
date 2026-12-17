@@ -22,7 +22,7 @@ impl BoardGeometry {
         p - self.origin.get()
     }
 
-    fn key_at(&self, p: Point<Pixels>) -> Option<usize> {
+    pub(crate) fn key_at(&self, p: Point<Pixels>) -> Option<usize> {
         let p = self.local(p);
         self.keys
             .iter()
@@ -63,6 +63,10 @@ impl PromitApp {
             self.board.origin.get(),
             self.board.key_at(ev.position)
         );
+        if self.painting() {
+            self.stroke_start(ev.position, cx);
+            return;
+        }
         if !self.per_led_active() || self.board.key_at(ev.position).is_some() {
             return;
         }
@@ -76,6 +80,14 @@ impl PromitApp {
     }
 
     pub fn drag_move(&mut self, ev: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.stroke.is_some() {
+            if ev.pressed_button == Some(MouseButton::Left) {
+                self.stroke_to(ev.position, cx);
+            } else {
+                self.stroke_end(cx);
+            }
+            return;
+        }
         let Some(d) = &mut self.drag else { return };
         if ev.pressed_button != Some(MouseButton::Left) {
             // Released outside the board: finish there.
@@ -87,6 +99,10 @@ impl PromitApp {
     }
 
     pub fn drag_end(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.stroke.is_some() {
+            self.stroke_end(cx);
+            return;
+        }
         let Some(d) = self.drag.take() else { return };
         log::debug!("drag end {d:?}");
         cx.notify();

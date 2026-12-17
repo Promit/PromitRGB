@@ -95,8 +95,9 @@ pub fn render(
         .map(|e| e.selection.clone())
         .unwrap_or_default();
     let editable = app.per_led_active();
+    let painting = app.painting();
     let key_state = |led: usize| KeyState {
-        selected: editable && selection.contains(led),
+        selected: editable && !painting && selection.contains(led),
     };
     let view = KeyboardView {
         device: d,
@@ -107,7 +108,8 @@ pub fn render(
         key_state: &key_state,
     };
     let board = view.render(|led, key| {
-        key.cursor_pointer()
+        key.when(painting, |k| k.cursor_crosshair())
+            .when(!painting, |k| k.cursor_pointer())
             .on_click(cx.listener(move |app, ev: &ClickEvent, window, cx| {
                 cx.stop_propagation();
                 app.click_key(led, ev.modifiers(), window, cx);
@@ -184,6 +186,12 @@ pub fn render(
                 app.select_none(window, cx);
             }
         }));
+
+    // Show the new device's colour in the picker when the device on screen changes.
+    if app.picker_synced.as_ref() != Some(&d.key) {
+        app.picker_synced = Some(d.key.clone());
+        app.sync_picker(window, cx);
+    }
 
     // Keep the speed slider on the active mode's speed when it changes elsewhere.
     if let Some((i, m)) = app.active_mode() {

@@ -25,6 +25,14 @@ pub mod size {
     /// At most this many colours in use are shown.
     pub const IN_USE_MAX: usize = 32;
     pub const PICKER_COLUMN: Pixels = px(240.);
+    /// Narrower than this, the swatches move the layers column onto the next row.
+    pub const SWATCH_COLUMN_MIN: Pixels = px(240.);
+    /// The inline colour picker's saturation/brightness square, hue bar and drag handle.
+    pub const PICKER_SQUARE_HEIGHT: Pixels = px(150.);
+    pub const PICKER_HUE_HEIGHT: Pixels = px(14.);
+    pub const PICKER_HANDLE: Pixels = px(14.);
+    /// Height of the picker's value boxes, matching a small text field.
+    pub const PICKER_FIELD_HEIGHT: Pixels = px(28.);
     pub const PANEL_PADDING: Pixels = px(16.);
     /// Layers column in the editing panel, and its colour chips.
     pub const LAYERS_COLUMN: Pixels = px(340.);
@@ -50,6 +58,10 @@ pub mod size {
     /// Window size on first launch.
     pub const WINDOW_WIDTH: Pixels = px(1280.);
     pub const WINDOW_HEIGHT: Pixels = px(800.);
+    /// The smallest window: the keyboard is at its smallest key size at this width, and
+    /// the page scrolls below this height.
+    pub const WINDOW_MIN_WIDTH: Pixels = px(1000.);
+    pub const WINDOW_MIN_HEIGHT: Pixels = px(640.);
 }
 
 /// Colours for the keyboard view and LED swatches, which the component theme doesn't

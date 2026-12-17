@@ -17,11 +17,14 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
     let theme = cx.theme().clone();
     let c = &d.controller;
     let active = usize::try_from(c.active_mode).ok();
-    let mut modes = ButtonGroup::new("modes").outline().small();
+    // Separate buttons rather than a joined group, so a long list wraps onto more rows.
+    let mut modes = h_flex().gap_1().flex_wrap();
     for (i, m) in c.modes.iter().enumerate() {
         modes = modes.child(
             Button::new(("mode", i))
                 .label(m.name.clone())
+                .outline()
+                .small()
                 .selected(active == Some(i))
                 .on_click(cx.listener(move |app, _, window, cx| app.set_mode(i, window, cx))),
         );
@@ -120,7 +123,8 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
     v_flex()
         .gap(size::SMALL_GAP)
         .child(heading("Mode", cx))
-        .child(h_flex().gap(size::SECTION_GAP).items_center().flex_wrap().child(modes).child(controls))
+        .child(modes)
+        .child(controls)
         .when(!app.per_led_active(), |s| {
             s.child(
                 div()

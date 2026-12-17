@@ -6,7 +6,6 @@
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use gpui_kit::component::color_picker::{ColorPickerEvent, ColorPickerState};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::*;
@@ -89,7 +88,7 @@ pub struct PromitApp {
     /// Per-device files (palette), loaded when a device is first shown.
     pub files: HashMap<DeviceKey, DeviceFile>,
     /// The shared colour picker; changes paint the current target.
-    pub picker: Entity<ColorPickerState>,
+    pub picker: Entity<crate::ui::color_field::ColorField>,
     /// Set when the selection was made from a colour in use: painting then replaces that
     /// colour everywhere instead of giving the keys individual colours.
     pub color_selection: Option<promitrgb_core::Color>,
@@ -119,6 +118,11 @@ pub struct PromitApp {
     pub board: crate::drag_select::BoardGeometry,
     pub drag: Option<crate::drag_select::Drag>,
     pub suppress_board_click: bool,
+    /// The keyboard tool (select or paint) and the paint stroke in progress.
+    pub tool: crate::tools::Tool,
+    /// The device the colour picker was last synced for, to sync it when that changes.
+    pub picker_synced: Option<DeviceKey>,
+    pub stroke: Option<crate::tools::Stroke>,
     /// Layout files from `<config>/layouts`, tried before the generated layouts.
     pub layout_files: promitrgb_core::layout_file::LayoutFiles,
     /// Connected to a real server (not `--mock`): settings changes can reconnect.
@@ -160,15 +164,12 @@ impl PromitApp {
             app.backend.take();
             async {}
         });
-        let picker =
-            cx.new(|cx| ColorPickerState::new(window, cx).default_value(gpui_kit::black()));
+        let picker = cx.new(|cx| crate::ui::color_field::ColorField::new(window, cx));
         let picker_sub = cx.subscribe_in(
             &picker,
             window,
-            |app, _, ev: &ColorPickerEvent, window, cx| {
-                let ColorPickerEvent::Change(Some(c)) = ev else {
-                    return;
-                };
+            |app, _, ev: &crate::ui::color_field::ColorFieldEvent, window, cx| {
+                let crate::ui::color_field::ColorFieldEvent::Change(c) = ev;
                 app.paint_from_picker(*c, window, cx);
             },
         );
@@ -246,6 +247,9 @@ impl PromitApp {
             ),
             drag: None,
             suppress_board_click: false,
+            tool: crate::tools::Tool::default(),
+            picker_synced: None,
+            stroke: None,
             live,
             running_launch_server,
             address_input,

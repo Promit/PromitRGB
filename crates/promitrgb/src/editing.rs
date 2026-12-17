@@ -61,7 +61,7 @@ impl PromitApp {
     }
 
     /// The shown device's editor, created from its current colours if needed.
-    fn editor_mut(&mut self) -> Option<(&Device, &mut DeviceEditor)> {
+    pub(crate) fn editor_mut(&mut self) -> Option<(&Device, &mut DeviceEditor)> {
         let key = self.selected.clone()?;
         let device = self.store.by_key(&key)?;
         let n = device.led_count();
@@ -83,7 +83,7 @@ impl PromitApp {
             .or_insert_with(|| DeviceFile::load(&config_dir(), key))
     }
 
-    fn save_device_file(&self, key: &DeviceKey) {
+    pub(crate) fn save_device_file(&self, key: &DeviceKey) {
         if let Some(f) = self.files.get(key)
             && let Err(e) = f.save(&config_dir(), key)
         {
@@ -92,7 +92,7 @@ impl PromitApp {
     }
 
     /// Sends the shown device's edited colours (switching it to per-LED mode first).
-    fn write_shown(&mut self) {
+    pub(crate) fn write_shown(&mut self) {
         let Some(key) = self.selected.clone() else {
             return;
         };
@@ -119,6 +119,9 @@ impl PromitApp {
             self.active_mode()
                 .and_then(|(_, m)| m.colors.get(slot).copied())
         });
+        if mode_color.is_none() && self.tool == crate::tools::Tool::Paint {
+            return; // keep the brush colour
+        }
         let target = mode_color.or_else(|| {
             self.selected
                 .as_ref()
@@ -145,6 +148,9 @@ impl PromitApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.painting() {
+            return; // the stroke already painted it
+        }
         let Some((_, e)) = self.editor_mut() else {
             return;
         };
@@ -228,7 +234,8 @@ impl PromitApp {
             self.set_mode_color(slot, color, cx);
             return;
         }
-        if !self.per_led_active() {
+        if !self.per_led_active() || self.tool == crate::tools::Tool::Paint {
+            // With the paint tool, the picker only chooses the brush colour.
             return;
         }
         let from = self.color_selection;

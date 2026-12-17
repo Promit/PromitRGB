@@ -19,6 +19,7 @@ mod modes;
 mod presets;
 mod server_settings;
 mod theme;
+mod tools;
 mod ui;
 
 use gpui_kit::*;
@@ -73,7 +74,10 @@ fn main() {
         // We draw our own title bar so it follows the theme (VS Code does the same).
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
-            window_min_size: Some(size(px(720.), px(480.))),
+            window_min_size: Some(size(
+                ui::style::size::WINDOW_MIN_WIDTH,
+                ui::style::size::WINDOW_MIN_HEIGHT,
+            )),
             ..component::TitleBar::window_options()
         };
         open_window(options, cx, move |window, cx| {

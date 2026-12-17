@@ -1,6 +1,7 @@
 //! The views. Each module draws one region of the window from `PromitApp`'s state.
 
 pub mod activity_bar;
+pub mod color_field;
 pub mod device_page;
 pub mod keyboard;
 pub mod layers;

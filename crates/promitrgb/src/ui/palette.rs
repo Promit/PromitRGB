@@ -5,9 +5,10 @@
 //! colour in use selects every key with it (painting then replaces it everywhere);
 //! right-click on a saved colour removes it.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::color_picker::ColorPicker;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::button::{Button, ButtonGroup, ButtonVariants as _};
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, h_flex, v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use promitrgb_core::Color;
@@ -17,6 +18,7 @@ use promitrgb_core::edit::colors_in_use;
 use super::style::{led, size};
 use super::widgets::heading;
 use crate::app::PromitApp;
+use crate::tools::Tool;
 
 /// What a swatch does when clicked.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -121,10 +123,14 @@ pub fn render(app: &mut PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> i
         e.active_group
             .and_then(|id| e.lighting.group(id).map(|g| g.name.clone()))
     });
+    let painting = app.painting();
     let target = if let Some(slot) = app.mode_color_slot() {
         format!("Mode colour {}", slot + 1)
     } else if !per_led {
         "This mode has no colours to set".to_string()
+    } else if painting {
+        "Brush colour: click or drag across keys to paint them. Right-click a key to clear it."
+            .to_string()
     } else if let Some(name) = active_group {
         format!("Group \"{name}\" ({selected} keys)")
     } else if selected == 0 {
@@ -169,8 +175,32 @@ pub fn render(app: &mut PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> i
         .map(|(i, c)| swatch(SwatchKind::Recent, i, *c, None, cx).into_any_element())
         .collect();
 
+    let tool = |id: &'static str, label: &'static str, t: Tool, tip: &'static str| {
+        Button::new(id)
+            .label(label)
+            .selected(app.tool == t)
+            .tooltip(tip)
+            .on_click(cx.listener(move |app, _, window, cx| app.set_tool(t, window, cx)))
+    };
+    let tools = ButtonGroup::new("tools")
+        .outline()
+        .small()
+        .child(tool(
+            "tool-select",
+            "Select",
+            Tool::Select,
+            "Pick keys, then set their colour with the picker",
+        ))
+        .child(tool(
+            "tool-paint",
+            "Paint",
+            Tool::Paint,
+            "Click or drag across keys to paint them with the picker's colour",
+        ));
     let toolbar = h_flex()
         .gap_1()
+        .child(tools)
+        .child(div().w(px(8.)))
         .child(
             Button::new("undo")
                 .icon(gpui_kit::component::IconName::Undo2)
@@ -189,40 +219,42 @@ pub fn render(app: &mut PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> i
                 .disabled(!can_redo)
                 .on_click(cx.listener(|app, _, window, cx| app.redo(window, cx))),
         )
-        .child(div().w(px(8.)))
-        .child(
-            Button::new("select-all")
-                .label("Select all")
-                .ghost()
-                .small()
-                .tooltip("Ctrl+A")
-                .on_click(cx.listener(|app, _, window, cx| app.select_all(window, cx))),
-        )
-        .child(
-            Button::new("select-none")
-                .label("Select none")
-                .ghost()
-                .small()
-                .tooltip("Esc")
-                .disabled(selected == 0)
-                .on_click(cx.listener(|app, _, window, cx| app.select_none(window, cx))),
-        )
-        .child(
-            Button::new("clear-keys")
-                .label("Use base colour")
-                .ghost()
-                .small()
-                .tooltip("Remove the selected keys' own colours. Right-click a key to do this for one key")
-                .disabled(selected == 0)
-                .on_click(cx.listener(|app, _, window, cx| app.clear_selected(window, cx))),
-        );
+        .when(!painting, |s| {
+            s.child(div().w(px(8.)))
+                .child(
+                    Button::new("select-all")
+                        .label("Select all")
+                        .ghost()
+                        .small()
+                        .tooltip("Ctrl+A")
+                        .on_click(cx.listener(|app, _, window, cx| app.select_all(window, cx))),
+                )
+                .child(
+                    Button::new("select-none")
+                        .label("Select none")
+                        .ghost()
+                        .small()
+                        .tooltip("Esc")
+                        .disabled(selected == 0)
+                        .on_click(cx.listener(|app, _, window, cx| app.select_none(window, cx))),
+                )
+                .child(
+                    Button::new("clear-keys")
+                        .label("Use base colour")
+                        .ghost()
+                        .small()
+                        .tooltip("Remove the selected keys' own colours (right-click: one key)")
+                        .disabled(selected == 0)
+                        .on_click(cx.listener(|app, _, window, cx| app.clear_selected(window, cx))),
+                )
+        });
 
     let picker_col = v_flex()
         .gap(size::SMALL_GAP)
         .w(size::PICKER_COLUMN)
         .flex_none()
         .child(heading("Colour", cx))
-        .child(ColorPicker::new(&app.picker))
+        .child(app.picker.clone())
         .child(
             div()
                 .w_full()
@@ -242,12 +274,13 @@ pub fn render(app: &mut PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> i
         .child(
             h_flex()
                 .items_start()
+                .flex_wrap()
                 .gap(size::SECTION_GAP * 2.)
                 .child(picker_col)
                 .child(
                     v_flex()
                         .flex_1()
-                        .min_w_0()
+                        .min_w(size::SWATCH_COLUMN_MIN)
                         .gap(size::SECTION_GAP)
                         .child(swatch_row("In use", "", in_use, None, cx))
                         .child(swatch_row(
