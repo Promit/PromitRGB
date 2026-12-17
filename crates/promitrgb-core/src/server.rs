@@ -22,6 +22,8 @@ pub const LAUNCH_TIMEOUT: Duration = Duration::from_secs(45);
 pub struct LaunchedServer {
     child: Child,
     pub exe: PathBuf,
+    /// Ends the server if PromitRGB exits without stopping it (a crash, say).
+    _guard: Option<promitrgb_sys::ChildGuard>,
 }
 
 impl LaunchedServer {
@@ -143,9 +145,13 @@ pub fn launch(exe: &Path, addr: SocketAddr, extra: &[String]) -> std::io::Result
     }
     let child = cmd.spawn()?;
     log::info!("launched {} (pid {})", exe.display(), child.id());
+    let guard = promitrgb_sys::ChildGuard::new(&child)
+        .inspect_err(|e| log::warn!("couldn't tie the server's life to PromitRGB's: {e}"))
+        .ok();
     Ok(LaunchedServer {
         child,
         exe: exe.to_path_buf(),
+        _guard: guard,
     })
 }
 

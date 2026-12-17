@@ -5209,6 +5209,7 @@ dependencies = [
  "orgb-client",
  "orgb-fake",
  "orgb-proto",
+ "promitrgb-sys",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -5221,6 +5222,13 @@ dependencies = [
  "orgb-fake",
  "orgb-proto",
  "serde_json",
+]
+
+[[package]]
+name = "promitrgb-sys"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

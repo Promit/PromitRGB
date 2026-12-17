@@ -15,6 +15,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 log = { workspace = true }
+promitrgb-sys = { workspace = true }
 
 [dev-dependencies]
 orgb-fake = { workspace = true }

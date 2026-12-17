@@ -1,0 +1,26 @@
+[package]
+name = "promitrgb-sys"
+description = "The few operating-system calls PromitRGB makes directly (the rest of the workspace forbids unsafe code)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+
+# The workspace forbids unsafe code; this crate denies it, and allows it only in the
+# module that wraps the system calls.
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

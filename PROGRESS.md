@@ -2,7 +2,7 @@
 
 Working log for the unsupervised build. The plan is `../docs/promitrgb-plan.md` and the run rules are `../docs/run-rules.md` (both in the PromitRGB folder, outside this repo).
 
-**Status:** in progress. Current milestone: none in progress. M0–M8 are done; see Deferred and Questions for what's next.
+**Status:** in progress. Current milestone: none in progress. M0–M9 are done; see Deferred and Questions for what's next.
 
 ## How to check the tree
 
@@ -26,6 +26,7 @@ cargo deny check licenses bans sources
 | M6 Layers and modes | `m6-layers` | Done, tag `m6` | Groups in a priority stack (show/hide, reorder, add/remove keys, delete), mode switching with speed, direction and mode colours. Verified on the G815 |
 | M7 Presets | `m7-presets` | Done, tag `m7` | Presets per device (switch, save, new, rename, delete), shared group membership, working state kept between runs and re-applied when the device connects. Verified on the G815 |
 | M8 Polish | `m8-polish` | Done, tag `m8` | Server settings (address, OpenRGB path, auto-start, reconnect), a screen explaining why no devices show, group renaming, drag selection |
+| M9 Crash safety | `m9-job-object` | Done, tag `m9` | A server PromitRGB starts now ends when PromitRGB does, even on a crash (Windows job object). Verified by killing PromitRGB with the G815-only server running |
 
 ## Decisions made during the run
 
@@ -73,10 +74,11 @@ Choices the plan didn't settle, made so work could continue. All are easy to rev
 - **No devices:** the Devices page says why (connecting, starting OpenRGB, detecting, nothing found, or can't reach OpenRGB with the reason) and links to the server settings.
 - **Drag selection** starts on the keyboard's chassis (between keys), so clicking keys is unchanged. Ctrl or Shift adds to the selection.
 - **Renaming:** double-click a preset or a group. Enter or clicking away saves; a blank or taken preset name is ignored. Group renames are undoable.
+- **Unsafe code** stays forbidden across the workspace. The one place that needs it, the Windows job object, is in its own small crate (`promitrgb-sys`), which denies unsafe code except in that module. It uses `windows-sys`, which was already in the dependency tree.
 
 ## Deferred
 
-- **A crash of PromitRGB leaves a server it started running.** A Windows job object (and equivalents elsewhere) would tie the server's life to the app's; it needs platform API calls, so it's left for later.
+- **Crash safety off Windows:** `ChildGuard` does nothing on other platforms yet (Linux would use `PR_SET_PDEATHSIG`; macOS has no direct equivalent).
 - **Brightness** isn't shown: the G815 reports no brightness range. The control exists in `ModeControls` and needs a slider when a device has one.
 - **Per-zone modes** aren't in presets (no zone modes in the UI yet).
 - **Drag to reorder** layers: up/down buttons for now.
