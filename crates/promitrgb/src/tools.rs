@@ -45,6 +45,31 @@ impl PromitApp {
         self.tool == Tool::Paint && self.per_led_active()
     }
 
+    /// The pointer entered or left a key; the paint tool previews its colour there.
+    pub fn key_hover(&mut self, led: usize, hovered: bool, cx: &mut Context<Self>) {
+        let next = if hovered {
+            Some(led)
+        } else if self.paint_hover == Some(led) {
+            None
+        } else {
+            return;
+        };
+        if next != self.paint_hover {
+            self.paint_hover = next;
+            if self.painting() {
+                cx.notify();
+            }
+        }
+    }
+
+    /// The colour the paint tool would put on `led` (the brush, while the pointer is on it).
+    pub fn paint_preview(&self, led: usize, cx: &App) -> Option<Color> {
+        if !self.painting() || self.paint_hover != Some(led) {
+            return None;
+        }
+        self.picker.read(cx).value().map(from_hsla)
+    }
+
     pub fn stroke_start(&mut self, p: Point<Pixels>, cx: &mut Context<Self>) {
         let Some(color) = self.picker.read(cx).value().map(from_hsla) else {
             return;

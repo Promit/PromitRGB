@@ -96,8 +96,12 @@ pub fn render(
         .unwrap_or_default();
     let editable = app.per_led_active();
     let painting = app.painting();
+    let hover_preview = app
+        .paint_hover
+        .and_then(|led| app.paint_preview(led, cx).map(|c| (led, c)));
     let key_state = |led: usize| KeyState {
         selected: editable && !painting && selection.contains(led),
+        preview: hover_preview.and_then(|(l, c)| (l == led).then_some(c)),
     };
     let view = KeyboardView {
         device: d,
@@ -108,8 +112,11 @@ pub fn render(
         key_state: &key_state,
     };
     let board = view.render(|led, key| {
-        key.when(painting, |k| k.cursor_crosshair())
+        key.when(painting, |k| k.cursor_default())
             .when(!painting, |k| k.cursor_pointer())
+            .on_hover(
+                cx.listener(move |app, hovered: &bool, _, cx| app.key_hover(led, *hovered, cx)),
+            )
             .on_click(cx.listener(move |app, ev: &ClickEvent, window, cx| {
                 cx.stop_propagation();
                 app.click_key(led, ev.modifiers(), window, cx);

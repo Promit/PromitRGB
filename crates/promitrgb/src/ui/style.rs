@@ -53,6 +53,8 @@ pub mod size {
     /// Selected keys: outline width, and the halo drawn around it.
     pub const SELECTION_WIDTH: Pixels = px(3.);
     pub const SELECTION_HALO: Pixels = px(2.);
+    /// The outline on the key the paint tool is over (thinner than a selection, no halo).
+    pub const PREVIEW_WIDTH: Pixels = px(2.);
     pub const KEYBOARD_PADDING: Pixels = px(14.);
     pub const KEYBOARD_RADIUS: Pixels = px(12.);
     /// Window size on first launch.

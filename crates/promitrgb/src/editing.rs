@@ -211,6 +211,13 @@ impl PromitApp {
 
     /// Paints the target with `color` as its own undo step (palette clicks).
     pub fn paint(&mut self, color: Color, window: &mut Window, cx: &mut Context<Self>) {
+        if self.painting() && self.mode_color_slot().is_none() {
+            // With the paint tool, a swatch picks the brush colour.
+            self.picker
+                .update(cx, |p, cx| p.set_value(to_hsla(color), window, cx));
+            cx.notify();
+            return;
+        }
         self.last_paint = None;
         self.apply_paint(color, false, cx);
         self.sync_picker(window, cx);

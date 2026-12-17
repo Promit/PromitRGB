@@ -29,6 +29,8 @@ fn luminance(c: Color) -> f32 {
 #[derive(Debug, Default, Clone, Copy)]
 pub struct KeyState {
     pub selected: bool,
+    /// Paint tool: the brush colour this key would get, shown while the pointer is on it.
+    pub preview: Option<Color>,
 }
 
 pub struct KeyboardView<'a> {
@@ -70,9 +72,12 @@ impl KeyboardView<'_> {
         let key_opacity = self.layout.key_opacity;
         let label_size = (u * 0.28).clamp(px(9.), px(14.));
         for k in &self.layout.keys {
-            let color = self.colors.get(k.led).copied().unwrap_or(Color::BLACK);
-            let off = color == Color::BLACK;
             let state = (self.key_state)(k.led);
+            let color = state
+                .preview
+                .or_else(|| self.colors.get(k.led).copied())
+                .unwrap_or(Color::BLACK);
+            let off = color == Color::BLACK;
             let label_color = if off || luminance(color) < 0.55 {
                 t.key_label
             } else {
@@ -92,6 +97,9 @@ impl KeyboardView<'_> {
                 .border_1()
                 .border_color(t.keycap_border)
                 .p(px(2.))
+                .when(state.preview.is_some(), |s| {
+                    s.border(size::PREVIEW_WIDTH).border_color(t.selection)
+                })
                 .when(state.selected, |s| {
                     s.border(size::SELECTION_WIDTH)
                         .border_color(t.selection)

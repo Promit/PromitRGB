@@ -123,6 +123,8 @@ pub struct PromitApp {
     /// The device the colour picker was last synced for, to sync it when that changes.
     pub picker_synced: Option<DeviceKey>,
     pub stroke: Option<crate::tools::Stroke>,
+    /// The key under the pointer, for the paint tool's preview.
+    pub paint_hover: Option<usize>,
     /// Layout files from `<config>/layouts`, tried before the generated layouts.
     pub layout_files: promitrgb_core::layout_file::LayoutFiles,
     /// Connected to a real server (not `--mock`): settings changes can reconnect.
@@ -250,6 +252,7 @@ impl PromitApp {
             tool: crate::tools::Tool::default(),
             picker_synced: None,
             stroke: None,
+            paint_hover: None,
             live,
             running_launch_server,
             address_input,
