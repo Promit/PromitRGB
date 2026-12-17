@@ -8,6 +8,7 @@ pub mod backend;
 pub mod device;
 pub mod edit;
 pub mod layout;
+pub mod layout_file;
 pub mod live;
 pub mod modes;
 pub mod palette;

@@ -124,6 +124,7 @@ fn settings_page(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoEleme
                 ),
         )
         .child(server_section(app, cx))
+        .child(layout_files_section(app, cx))
         .child(
             div()
                 .text_sm()
@@ -271,4 +272,39 @@ pub fn no_devices(app: &PromitApp, cx: &mut Context<PromitApp>) -> AnyElement {
             )
         })
         .into_any_element()
+}
+
+fn layout_files_section(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoElement {
+    let theme = cx.theme().clone();
+    let lf = &app.layout_files;
+    let dir =
+        promitrgb_core::layout_file::LayoutFiles::dir(&promitrgb_core::settings::config_dir());
+    v_flex()
+        .gap(size::SMALL_GAP)
+        .child(heading("Layout files", cx))
+        .child(
+            div().text_sm().text_color(theme.muted_foreground).child(format!(
+                "Hand-made keyboard drawings, used instead of the generated ones. {} loaded from {}. Start one with \"Save as layout file\" under a keyboard.",
+                match lf.files.len() {
+                    1 => "1 file".to_string(),
+                    n => format!("{n} files"),
+                },
+                dir.display()
+            )),
+        )
+        .children(lf.errors.iter().map(|(p, e)| {
+            div().text_sm().text_color(theme.danger).child(format!(
+                "{}: {e}",
+                p.file_name().unwrap_or_default().to_string_lossy()
+            ))
+        }))
+        .child(
+            h_flex().child(
+                Button::new("layouts-reload")
+                    .label("Reload layout files")
+                    .small()
+                    .outline()
+                    .on_click(cx.listener(|app, _, _, cx| app.reload_layout_files(cx))),
+            ),
+        )
 }

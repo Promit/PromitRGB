@@ -57,6 +57,17 @@ impl KeyboardView<'_> {
             .rounded(size::KEYBOARD_RADIUS)
             .bg(t.chassis)
             .flex_none();
+        if let Some(bg) = &self.layout.background {
+            board = board.child(
+                img(bg.clone())
+                    .absolute()
+                    .left(size::KEYBOARD_PADDING)
+                    .top(size::KEYBOARD_PADDING)
+                    .w(u * self.layout.width)
+                    .h(u * self.layout.height),
+            );
+        }
+        let key_opacity = self.layout.key_opacity;
         let label_size = (u * 0.28).clamp(px(9.), px(14.));
         for k in &self.layout.keys {
             let color = self.colors.get(k.led).copied().unwrap_or(Color::BLACK);
@@ -70,6 +81,7 @@ impl KeyboardView<'_> {
             let top = if off { t.led_off } else { led(color) };
             let key = div()
                 .id(("key", k.led))
+                .opacity(key_opacity)
                 .absolute()
                 .left(size::KEYBOARD_PADDING + u * k.x + gap / 2.)
                 .top(size::KEYBOARD_PADDING + u * k.y + gap / 2.)

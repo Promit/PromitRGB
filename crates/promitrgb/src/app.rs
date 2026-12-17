@@ -119,6 +119,8 @@ pub struct PromitApp {
     pub board: crate::drag_select::BoardGeometry,
     pub drag: Option<crate::drag_select::Drag>,
     pub suppress_board_click: bool,
+    /// Layout files from `<config>/layouts`, tried before the generated layouts.
+    pub layout_files: promitrgb_core::layout_file::LayoutFiles,
     /// Connected to a real server (not `--mock`): settings changes can reconnect.
     pub live: bool,
     /// Server settings fields.
@@ -237,6 +239,11 @@ impl PromitApp {
             rename_input,
             _rename: rename_sub,
             board: Default::default(),
+            layout_files: promitrgb_core::layout_file::LayoutFiles::load(
+                &promitrgb_core::layout_file::LayoutFiles::dir(
+                    &promitrgb_core::settings::config_dir(),
+                ),
+            ),
             drag: None,
             suppress_board_click: false,
             live,

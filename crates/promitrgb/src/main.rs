@@ -14,6 +14,7 @@ mod app;
 mod assets;
 mod drag_select;
 mod editing;
+mod layout_files;
 mod modes;
 mod presets;
 mod server_settings;

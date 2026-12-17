@@ -2,7 +2,7 @@
 
 Working log for the unsupervised build. The plan is `../docs/promitrgb-plan.md` and the run rules are `../docs/run-rules.md` (both in the PromitRGB folder, outside this repo).
 
-**Status:** in progress. Current milestone: none in progress. M0–M9 are done; see Deferred and Questions for what's next.
+**Status:** complete as far as it can go without Promit. M0–M10 are done. The plan's remaining "Later" items (Profiles, Games, other device types) need his design decisions or hardware the run may not touch; see Deferred and Questions.
 
 ## How to check the tree
 
@@ -27,6 +27,7 @@ cargo deny check licenses bans sources
 | M7 Presets | `m7-presets` | Done, tag `m7` | Presets per device (switch, save, new, rename, delete), shared group membership, working state kept between runs and re-applied when the device connects. Verified on the G815 |
 | M8 Polish | `m8-polish` | Done, tag `m8` | Server settings (address, OpenRGB path, auto-start, reconnect), a screen explaining why no devices show, group renaming, drag selection |
 | M9 Crash safety | `m9-job-object` | Done, tag `m9` | A server PromitRGB starts now ends when PromitRGB does, even on a crash (Windows job object). Verified by killing PromitRGB with the G815-only server running |
+| M10 Layout files | `m10-layout-files` | Done, tag `m10` | Hand-made keyboard drawings in `<config>/layouts/*.json` (from the plan's Later list): key rectangles by LED name, optional background image and key opacity; "Save as layout file" exports the generated layout to start from; Settings lists files and errors |
 
 ## Decisions made during the run
 
@@ -75,6 +76,7 @@ Choices the plan didn't settle, made so work could continue. All are easy to rev
 - **Drag selection** starts on the keyboard's chassis (between keys), so clicking keys is unchanged. Ctrl or Shift adds to the selection.
 - **Renaming:** double-click a preset or a group. Enter or clicking away saves; a blank or taken preset name is ignored. Group renames are undoable.
 - **Unsafe code** stays forbidden across the workspace. The one place that needs it, the Windows job object, is in its own small crate (`promitrgb-sys`), which denies unsafe code except in that module. It uses `windows-sys`, which was already in the dependency tree.
+- **Layout files** match a device by vendor, name and LED count (not serial), so one file serves every keyboard of that model; `physical` limits it to ANSI or ISO. LEDs the file doesn't place are hidden, unknown LED names are skipped with a log line, and an unreadable file is listed on the Settings page without stopping the others. Files load at start and on "Reload layout files"; there's no folder watching yet. The background image is stretched to the layout's width × height; any format GPUI's `img` reads (PNG, JPEG and others) works.
 
 ## Deferred
 
@@ -84,6 +86,7 @@ Choices the plan didn't settle, made so work could continue. All are easy to rev
 - **Drag to reorder** layers: up/down buttons for now.
 - **Zones** (`SetZoneMode`, zone-level modes) aren't exposed; the G815 has one zone per area and doesn't need them.
 - **Edits made by another client** while PromitRGB is editing a device are overwritten by PromitRGB's next change; the editor doesn't re-read the device once editing has started.
+- **A layout editor** (dragging keys on screen) isn't planned; layout files are edited as text for now.
 - **Escape doesn't cancel a rename** (it saves on blur); a cancel needs an input-level key binding.
 - **Screenshot helper is Windows-only** (`scripts/screenshot-window.ps1`, outside the repo). Captures only PromitRGB's window.
 

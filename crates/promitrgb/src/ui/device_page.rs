@@ -1,11 +1,11 @@
 //! The page for one device: header, then the device drawn with its current colours.
 
-use gpui_kit::component::button::{Button, ButtonGroup};
+use gpui_kit::component::button::{Button, ButtonGroup, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use promitrgb_core::device::Device;
-use promitrgb_core::layout::{PhysicalLayout, layout_for};
+use promitrgb_core::layout::{DeviceLayout, PhysicalLayout, layout_for, layout_with};
 
 use super::keyboard::{KeyState, KeyboardView, unit_for};
 use super::page::page;
@@ -23,14 +23,15 @@ pub fn render(
     let theme = cx.theme().clone();
     let c = &d.controller;
     let physical = app.physical_layout(&d.key);
-    let layout = layout_for(d, physical);
+    let generated = layout_for(d, physical);
+    let layout = layout_with(&[&app.layout_files], d, physical);
     let mode = usize::try_from(c.active_mode)
         .ok()
         .and_then(|i| c.modes.get(i))
         .map(|m| m.name.clone())
         .unwrap_or_default();
 
-    let shape_toggle = (layout.source == "standard keyboard").then(|| {
+    let shape_toggle = (generated.source == "standard keyboard").then(|| {
         let key = d.key.clone();
         let button = |id: &'static str,
                       label: &'static str,
@@ -200,12 +201,48 @@ pub fn render(
                 .text_color(theme.muted_foreground)
                 .child(format!(
                     "Layout: {}{}",
-                    layout.source,
+                    match &layout.file {
+                        Some(f) => format!(
+                            "layout file {}",
+                            f.file_name().unwrap_or_default().to_string_lossy()
+                        ),
+                        None => layout.source.to_string(),
+                    },
                     if layout.hidden.is_empty() {
                         String::new()
                     } else {
                         format!(" · {} LEDs not shown", layout.hidden.len())
                     }
                 )),
+        )
+        .child(layout_file_actions(&layout, d, physical, cx))
+}
+
+/// Export the generated layout as a file to edit, or reload files after editing.
+fn layout_file_actions(
+    layout: &DeviceLayout,
+    d: &Device,
+    physical: PhysicalLayout,
+    cx: &mut Context<PromitApp>,
+) -> impl IntoElement {
+    let key = d.key.clone();
+    h_flex()
+        .gap_1()
+        .when(layout.file.is_none() && !layout.keys.is_empty(), |s| {
+            s.child(
+                Button::new("layout-export")
+                    .label("Save as layout file")
+                    .ghost()
+                    .xsmall()
+                    .tooltip("Write this drawing to a file you can edit (key positions, a background image)")
+                    .on_click(cx.listener(move |app, _, _, cx| app.export_layout(&key, physical, cx))),
+            )
+        })
+        .child(
+            Button::new("layout-reload")
+                .label("Reload layout files")
+                .ghost()
+                .xsmall()
+                .on_click(cx.listener(|app, _, _, cx| app.reload_layout_files(cx))),
         )
 }

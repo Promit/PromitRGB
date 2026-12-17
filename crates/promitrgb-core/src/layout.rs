@@ -45,7 +45,7 @@ impl KeyRect {
 }
 
 /// How a device is drawn.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct DeviceLayout {
     pub keys: Vec<KeyRect>,
     /// Size of the bounding box, in key units.
@@ -56,6 +56,27 @@ pub struct DeviceLayout {
     pub hidden: Vec<usize>,
     /// Which source produced it (shown in the UI, useful in bug reports).
     pub source: &'static str,
+    /// An image drawn behind the keys, covering `width` × `height` (layout files only).
+    pub background: Option<std::path::PathBuf>,
+    /// How opaque keys are drawn, 0..1 (below 1 lets a background image show through).
+    pub key_opacity: f32,
+    /// The layout file this came from, if any.
+    pub file: Option<std::path::PathBuf>,
+}
+
+impl Default for DeviceLayout {
+    fn default() -> Self {
+        Self {
+            keys: Vec::new(),
+            width: 0.,
+            height: 0.,
+            hidden: Vec::new(),
+            source: "",
+            background: None,
+            key_opacity: 1.,
+            file: None,
+        }
+    }
 }
 
 impl DeviceLayout {
@@ -96,9 +117,19 @@ pub trait LayoutSource {
 
 /// The built-in sources, in order.
 pub fn layout_for(device: &Device, physical: PhysicalLayout) -> DeviceLayout {
-    let sources: [&dyn LayoutSource; 3] = [&StandardKeyboard, &MatrixGrid, &LedStrip];
-    sources
+    layout_with(&[], device, physical)
+}
+
+/// `first` (layout files, say), then the built-in sources.
+pub fn layout_with(
+    first: &[&dyn LayoutSource],
+    device: &Device,
+    physical: PhysicalLayout,
+) -> DeviceLayout {
+    let builtin: [&dyn LayoutSource; 3] = [&StandardKeyboard, &MatrixGrid, &LedStrip];
+    first
         .iter()
+        .chain(builtin.iter())
         .find_map(|s| s.layout(device, physical))
         .unwrap_or_default()
 }
