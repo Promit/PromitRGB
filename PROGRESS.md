@@ -88,6 +88,7 @@ Choices the plan didn't settle, made so work could continue. All are easy to rev
 - **Edits made by another client** while PromitRGB is editing a device are overwritten by PromitRGB's next change; the editor doesn't re-read the device once editing has started.
 - **A layout editor** (dragging keys on screen) isn't planned; layout files are edited as text for now.
 - **Escape doesn't cancel a rename** (it saves on blur); a cancel needs an input-level key binding.
+- **Brush dot as the cursor:** hide the system pointer over the keyboard in Paint mode and draw a large brush-colour dot instead. GPUI can't keep the pointer hidden, so this needs per-platform code (Windows `ShowCursor` in `promitrgb-sys`, others later). Promit chose to revisit it later rather than add platform code this early. For now: the arrow, a small brush dot beside it, and the hovered key previewed in the brush colour.
 - **Screenshot helper is Windows-only** (`scripts/screenshot-window.ps1`, outside the repo). Captures only PromitRGB's window.
 
 ## OpenRGB issues noticed
