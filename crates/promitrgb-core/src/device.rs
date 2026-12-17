@@ -1,0 +1,144 @@
+//! Devices as PromitRGB sees them: a server controller plus a stable identity.
+
+use orgb_proto::{Color, Controller, DeviceType};
+use serde::{Deserialize, Serialize};
+
+/// A device identity that survives reconnects and server restarts, unlike the server's
+/// controller IDs. Vendor + name + serial; the location is added only when the serial
+/// is empty, since locations (USB paths) can change when the device is replugged.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct DeviceKey {
+    pub vendor: String,
+    pub name: String,
+    pub serial: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub location: Option<String>,
+}
+
+impl DeviceKey {
+    pub fn from_controller(c: &Controller) -> Self {
+        Self {
+            vendor: c.vendor.clone(),
+            name: c.name.clone(),
+            serial: c.serial.clone(),
+            location: c.serial.trim().is_empty().then(|| c.location.clone()),
+        }
+    }
+
+    /// A filesystem-safe name for this device's files (presets, groups, saved colours).
+    /// Readable prefix plus a hash of the whole key, so two identical keyboards with
+    /// different serials don't collide.
+    pub fn file_stem(&self) -> String {
+        // Names usually start with the vendor already ("Logitech G815 ...").
+        let label = if self
+            .name
+            .to_lowercase()
+            .starts_with(&self.vendor.to_lowercase())
+        {
+            self.name.clone()
+        } else {
+            format!("{} {}", self.vendor, self.name)
+        };
+        let readable: String = label
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() {
+                    c.to_ascii_lowercase()
+                } else {
+                    '-'
+                }
+            })
+            .collect::<String>()
+            .split('-')
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("-");
+        let readable: String = readable.chars().take(40).collect();
+        let readable = readable.trim_end_matches('-');
+        format!("{readable}-{:016x}", fnv1a(&format!("{self:?}")))
+    }
+}
+
+/// FNV-1a, 64-bit: a stable hash (unlike `DefaultHasher`, which may change between Rust
+/// releases) for naming files.
+fn fnv1a(s: &str) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in s.bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    h
+}
+
+/// A device currently known to the server.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Device {
+    pub key: DeviceKey,
+    /// The server's controller ID for this session.
+    pub id: u32,
+    pub controller: Controller,
+}
+
+impl Device {
+    pub fn new(id: u32, controller: Controller) -> Self {
+        Self {
+            key: DeviceKey::from_controller(&controller),
+            id,
+            controller,
+        }
+    }
+
+    pub fn name(&self) -> &str {
+        self.controller.shown_name()
+    }
+
+    pub fn device_type(&self) -> DeviceType {
+        self.controller.device_type
+    }
+
+    pub fn led_count(&self) -> usize {
+        self.controller.leds.len()
+    }
+
+    pub fn colors(&self) -> &[Color] {
+        &self.controller.colors
+    }
+
+    /// The index of the per-LED ("Direct") mode, if the device has one.
+    pub fn direct_mode(&self) -> Option<usize> {
+        self.controller
+            .modes
+            .iter()
+            .position(|m| m.color_mode == orgb_proto::ColorMode::PerLed)
+            .or_else(|| self.controller.find_mode("Direct"))
+    }
+
+    pub fn is_in_direct_mode(&self) -> bool {
+        self.direct_mode() == Some(self.controller.active_mode.max(0) as usize)
+    }
+}
+
+/// The sidebar groups devices by category, in this order.
+pub fn category_name(t: DeviceType) -> &'static str {
+    use DeviceType as T;
+    match t {
+        T::Keyboard | T::Keypad => "Keyboards",
+        T::Mouse | T::Mousemat => "Mice",
+        T::Headset | T::HeadsetStand | T::Microphone | T::Speaker => "Audio",
+        T::Motherboard | T::Dram | T::Gpu | T::Cooler | T::Case | T::Storage => "PC components",
+        T::LedStrip | T::Light => "Lights",
+        _ => "Other",
+    }
+}
+
+/// Sort order for categories in the sidebar.
+pub fn category_rank(t: DeviceType) -> u8 {
+    match category_name(t) {
+        "Keyboards" => 0,
+        "Mice" => 1,
+        "Audio" => 2,
+        "Lights" => 3,
+        "PC components" => 4,
+        _ => 5,
+    }
+}

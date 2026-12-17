@@ -13,6 +13,8 @@ publish = false
 [workspace.dependencies]
 orgb-proto = { path = "crates/orgb-proto" }
 orgb-fake = { path = "crates/orgb-fake" }
+orgb-client = { path = "crates/orgb-client" }
+promitrgb-core = { path = "crates/promitrgb-core" }
 log = "0.4"
 bitflags = { version = "2", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
@@ -25,3 +27,16 @@ missing_debug_implementations = "warn"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# GPUI is slow unoptimised; build it optimised even in dev builds (gpui-kit's advice).
+[profile.dev.package]
+gpui = { opt-level = 3 }
+gpui-base = { opt-level = 3 }
+gpui-component = { opt-level = 3 }
+gpui-kit = { opt-level = 3 }
+gpui-kit-assets = { opt-level = 3 }
+gpui_platform_windows = { opt-level = 3 }
+gpui_renderer_d3d11 = { opt-level = 3 }
+harfrust = { opt-level = 3 }
+taffy = { opt-level = 3 }
+ttf-parser = { opt-level = 3 }

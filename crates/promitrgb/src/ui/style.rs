@@ -1,0 +1,79 @@
+//! Every size, spacing and app-specific colour the views use, in one place, so the look
+//! can be retuned without touching view code. Colours the component library already
+//! themes (background, borders, sidebar...) come from `cx.theme()`; the ones below are
+//! PromitRGB's own (the keyboard view), derived from the active theme.
+
+use gpui_kit::component::Theme;
+use gpui_kit::{Hsla, Pixels, hsla, px};
+
+/// Layout sizes.
+pub mod size {
+    use super::*;
+
+    /// The narrow icon strip on the far left (VS Code's "activity bar").
+    pub const ACTIVITY_BAR_WIDTH: Pixels = px(48.);
+    pub const ACTIVITY_ICON: Pixels = px(22.);
+    /// The list panel next to it.
+    pub const SIDE_PANEL_WIDTH: Pixels = px(260.);
+    pub const STATUS_BAR_HEIGHT: Pixels = px(24.);
+    pub const PAGE_PADDING: Pixels = px(24.);
+    pub const SECTION_GAP: Pixels = px(16.);
+    pub const ROW_HEIGHT: Pixels = px(28.);
+    pub const SMALL_GAP: Pixels = px(6.);
+    /// Colour swatches in lists and palettes.
+    pub const SWATCH: Pixels = px(14.);
+    /// Window size on first launch.
+    pub const WINDOW_WIDTH: Pixels = px(1280.);
+    pub const WINDOW_HEIGHT: Pixels = px(800.);
+}
+
+/// Colours for the keyboard view and LED swatches, which the component theme doesn't
+/// cover. Built from the active theme each render, so they follow light and dark.
+#[allow(dead_code)] // used by the keyboard view (M4)
+#[derive(Debug, Clone, Copy)]
+pub struct DeviceColors {
+    /// The keyboard body behind the keys.
+    pub chassis: Hsla,
+    /// A key's cap (drawn under the LED colour).
+    pub keycap: Hsla,
+    pub keycap_border: Hsla,
+    pub key_label: Hsla,
+    /// Outline of selected keys.
+    pub selection: Hsla,
+    /// Outline of the key under the pointer.
+    pub hover: Hsla,
+    /// How an LED that is off (black) is shown, so it stays visible against the chassis.
+    pub led_off: Hsla,
+}
+
+#[allow(dead_code)]
+impl DeviceColors {
+    pub fn from_theme(theme: &Theme) -> Self {
+        if theme.is_dark() {
+            Self {
+                chassis: hsla(30. / 360., 0.04, 0.09, 1.),
+                keycap: hsla(30. / 360., 0.03, 0.14, 1.),
+                keycap_border: hsla(30. / 360., 0.04, 0.24, 1.),
+                key_label: hsla(0., 0., 0.92, 1.),
+                selection: theme.primary,
+                hover: hsla(0., 0., 1., 0.5),
+                led_off: hsla(30. / 360., 0.03, 0.18, 1.),
+            }
+        } else {
+            Self {
+                chassis: hsla(30. / 360., 0.06, 0.82, 1.),
+                keycap: hsla(30. / 360., 0.04, 0.22, 1.),
+                keycap_border: hsla(30. / 360., 0.05, 0.12, 1.),
+                key_label: hsla(0., 0., 0.95, 1.),
+                selection: theme.primary,
+                hover: hsla(0., 0., 1., 0.6),
+                led_off: hsla(30. / 360., 0.03, 0.28, 1.),
+            }
+        }
+    }
+}
+
+/// An LED colour as a GPUI colour.
+pub fn led(c: promitrgb_core::Color) -> Hsla {
+    gpui_kit::rgb(((c.r as u32) << 16) | ((c.g as u32) << 8) | c.b as u32).into()
+}

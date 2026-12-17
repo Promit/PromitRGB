@@ -1,0 +1,18 @@
+[package]
+name = "promitrgb"
+description = "PromitRGB: a desktop app for RGB lighting, built on OpenRGB's SDK"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+gpui-kit = "1.0.0"
+promitrgb-core = { workspace = true }
+orgb-proto = { workspace = true }
+log = { workspace = true }
+
+[lints]
+workspace = true

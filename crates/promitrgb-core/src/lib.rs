@@ -1,0 +1,12 @@
+//! PromitRGB's logic, independent of the UI toolkit.
+//!
+//! The app crate renders this state and turns user input into calls here. Keeping the
+//! logic out of the views means the UI can be redesigned without touching behaviour, and
+//! the behaviour is unit-tested without a window.
+
+pub mod backend;
+pub mod device;
+pub mod settings;
+pub mod store;
+
+pub use orgb_proto::{Color, Controller};

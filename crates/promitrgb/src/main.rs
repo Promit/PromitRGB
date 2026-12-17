@@ -1,0 +1,91 @@
+//! PromitRGB: a desktop app for RGB lighting, built on OpenRGB's SDK.
+//!
+//! Usage: `promitrgb [--mock [controllers.json]]`
+//!
+//! `--mock` serves devices from a `promitrgb-dump` controllers file instead of a server
+//! (with no file, a built-in Logitech G815). Until the live connection lands (M3), mock
+//! devices are the default.
+
+// No console window on Windows release builds.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+mod app;
+mod assets;
+mod theme;
+mod ui;
+
+use gpui_kit::*;
+use promitrgb_core::backend::{BackendHandle, MockBackend};
+use promitrgb_core::settings::{Settings, config_dir};
+
+const DEMO_DEVICES: &str = include_str!("../../../fixtures/g815.controllers.json");
+
+fn mock_backend(path: Option<&str>) -> BackendHandle {
+    let json = match path {
+        Some(p) => std::fs::read_to_string(p).unwrap_or_else(|e| panic!("can't read {p}: {e}")),
+        None => DEMO_DEVICES.to_string(),
+    };
+    let devices = MockBackend::parse_devices(&json).expect("bad controllers file");
+    MockBackend::spawn(devices)
+}
+
+fn main() {
+    env_logger_init();
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mock_path = args
+        .iter()
+        .position(|a| a == "--mock")
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str);
+    let settings = Settings::load(&config_dir());
+    let backend = mock_backend(mock_path);
+
+    application().with_assets(assets::Assets).run(move |cx| {
+        init(cx);
+        theme::init(cx, &settings);
+        let bounds = Bounds::centered(
+            None,
+            size(
+                ui::style::size::WINDOW_WIDTH,
+                ui::style::size::WINDOW_HEIGHT,
+            ),
+            cx,
+        );
+        // We draw our own title bar so it follows the theme (VS Code does the same).
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            window_min_size: Some(size(px(720.), px(480.))),
+            ..component::TitleBar::window_options()
+        };
+        open_window(options, cx, move |window, cx| {
+            cx.new(|cx| app::PromitApp::new(settings, backend, window, cx))
+        })
+        .detach_and_log_err(cx);
+    });
+}
+
+/// Minimal logging to stderr, controlled by `PROMITRGB_LOG` (error, warn, info, debug).
+fn env_logger_init() {
+    struct Stderr(log::LevelFilter);
+    impl log::Log for Stderr {
+        fn enabled(&self, m: &log::Metadata) -> bool {
+            m.level() <= self.0
+        }
+        fn log(&self, r: &log::Record) {
+            if self.enabled(r.metadata()) {
+                eprintln!("[{} {}] {}", r.level(), r.target(), r.args());
+            }
+        }
+        fn flush(&self) {}
+    }
+    let level = match std::env::var("PROMITRGB_LOG").as_deref() {
+        Ok("debug") => log::LevelFilter::Debug,
+        Ok("info") => log::LevelFilter::Info,
+        Ok("error") => log::LevelFilter::Error,
+        _ => log::LevelFilter::Warn,
+    };
+    let logger: &'static Stderr = Box::leak(Box::new(Stderr(level)));
+    if log::set_logger(logger).is_ok() {
+        log::set_max_level(level);
+    }
+}
