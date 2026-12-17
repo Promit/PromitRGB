@@ -343,6 +343,13 @@ pub struct DeviceEditor {
 pub const UNDO_LIMIT: usize = 200;
 
 impl DeviceEditor {
+    /// An editor that starts from a saved layer stack.
+    pub fn with_lighting(lighting: Lighting, led_count: usize) -> Self {
+        let mut e = Self::new(&lighting.flatten(led_count));
+        e.lighting = lighting;
+        e
+    }
+
     /// Starts editing from the device's current colours.
     pub fn new(colors: &[Color]) -> Self {
         Self {

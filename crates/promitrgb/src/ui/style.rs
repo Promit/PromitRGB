@@ -29,6 +29,8 @@ pub mod size {
     /// Layers column in the editing panel, and its colour chips.
     pub const LAYERS_COLUMN: Pixels = px(340.);
     pub const LAYER_CHIP: Pixels = px(16.);
+    /// Width of the preset name field while renaming.
+    pub const PRESET_RENAME: Pixels = px(160.);
     /// Width of the mode speed slider.
     pub const MODE_SLIDER: Pixels = px(200.);
     /// Keyboard view: pixels per key unit, scaled to fit between these.

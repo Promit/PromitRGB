@@ -110,10 +110,11 @@ impl PromitApp {
             self.send(Command::SetCustomMode { id });
         }
         self.send(Command::SetColors { id, colors });
+        self.note_working_state();
     }
 
     /// Points the picker at the current target's colour (without painting).
-    fn sync_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn sync_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mode_color = self.mode_color_slot().and_then(|slot| {
             self.active_mode()
                 .and_then(|(_, m)| m.colors.get(slot).copied())

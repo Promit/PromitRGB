@@ -2,7 +2,7 @@
 
 Working log for the unsupervised build. The plan is `../docs/promitrgb-plan.md` and the run rules are `../docs/run-rules.md` (both in the PromitRGB folder, outside this repo).
 
-**Status:** in progress. Current milestone: M7.
+**Status:** in progress. Current milestone: M8 (polish, beyond the plan).
 
 ## How to check the tree
 
@@ -24,7 +24,8 @@ cargo deny check licenses bans sources
 | M4 Keyboard view | `m4-keyboard` | Done, tag `m4` | `layout.rs`: standard ANSI/ISO keyboard by key name, matrix grid and LED strip fallbacks; GPUI keyboard view scaled to fit; ANSI/ISO toggle per device |
 | M5 Editing and palette | `m5-editing` | Done, tag `m5` | Base + individual colours, click/Ctrl-click selection, picker, colours in use (Ctrl-click selects, then painting replaces everywhere), saved colours per device, recents, undo/redo with shortcuts. Verified on the G815 |
 | M6 Layers and modes | `m6-layers` | Done, tag `m6` | Groups in a priority stack (show/hide, reorder, add/remove keys, delete), mode switching with speed, direction and mode colours. Verified on the G815 |
-| M7 Presets | `m7-presets` | Next | |
+| M7 Presets | `m7-presets` | Done, tag `m7` | Presets per device (switch, save, new, rename, delete), shared group membership, working state kept between runs and re-applied when the device connects. Verified on the G815 |
+| M8 Polish | `m8-polish` | Next | Items from Deferred that need no decisions from Promit |
 
 ## Decisions made during the run
 
@@ -64,11 +65,16 @@ Choices the plan didn't settle, made so work could continue. All are easy to rev
 - **Layers:** the stack shows top to bottom: individual keys (always on top), groups in priority order, base colour. Making a group from a selection removes those keys' individual colours so the group shows. Clicking a group selects its keys and points the picker at the group's colour; clicking a key leaves group editing.
 - **Modes:** switching mode sends the mode as OpenRGB describes it and is never saved to the device. Returning to a per-key mode re-sends the edited colours. In modes with their own colour (Static, Breathing) the picker and palette set that colour and the keyboard previews it on every key; other modes show what OpenRGB reports, and key editing is off.
 - **Speed slider** is "slow → fast" whatever the device's numbers are (the G815 counts down from 200 to 10). It sends on release, not while dragging.
+- **Presets:** the device page has a preset row: click to switch, double-click to rename, Save into the active preset, New from the current lighting, Delete. A dot marks a preset changed since saved; clicking it goes back to the saved version, and Ctrl+Z undoes that.
+- **Working state is always kept:** every change is written (at most twice a second, and on exit) to the device file as `current`, so nothing is lost without saving a preset. On connect, each device with a saved working state gets it re-applied; a fresh OpenRGB doesn't keep Direct colours, so this is what brings a keyboard's lighting back.
+- **Group membership is per device:** each preset keeps its own group colours, order and on/off. A group made later shows up hidden in older presets; deleting a group removes it from all of them.
+- **Modes in presets** are found by name and kept within the device's current ranges, so a preset survives OpenRGB reordering modes.
 
 ## Deferred
 
 - **A crash of PromitRGB leaves a server it started running.** A Windows job object (and equivalents elsewhere) would tie the server's life to the app's; it needs platform API calls, so it's left for later.
 - **Brightness** isn't shown: the G815 reports no brightness range. The control exists in `ModeControls` and needs a slider when a device has one.
+- **Per-zone modes** aren't in presets (no zone modes in the UI yet).
 - **Group names** can't be edited yet (they're "Group N"); renaming needs a text input in the layer row.
 - **Drag to reorder** layers: up/down buttons for now.
 - **Zones** (`SetZoneMode`, zone-level modes) aren't exposed; the G815 has one zone per area and doesn't need them.

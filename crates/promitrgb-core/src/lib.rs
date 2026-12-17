@@ -11,6 +11,7 @@ pub mod layout;
 pub mod live;
 pub mod modes;
 pub mod palette;
+pub mod presets;
 pub mod server;
 pub mod settings;
 pub mod store;

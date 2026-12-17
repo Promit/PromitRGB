@@ -7,9 +7,10 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use gpui_kit::component::color_picker::{ColorPickerEvent, ColorPickerState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::*;
-use promitrgb_core::backend::{BackendHandle, Command};
+use promitrgb_core::backend::{BackendEvent, BackendHandle, Command, ConnectionStatus};
 use promitrgb_core::device::DeviceKey;
 use promitrgb_core::edit::DeviceEditor;
 use promitrgb_core::layout::PhysicalLayout;
@@ -105,6 +106,15 @@ pub struct PromitApp {
     pub speed_synced: Option<(DeviceKey, usize, u32)>,
     _poll: Task<()>,
     _appearance: Option<Subscription>,
+    /// Devices whose file has changes not yet written.
+    pub unsaved_files: HashSet<DeviceKey>,
+    pub last_file_save: Instant,
+    /// Device ids (this connection) whose saved lighting has been re-applied.
+    pub reapplied: HashSet<u32>,
+    /// The preset being renamed, and the field for its new name.
+    pub renaming: Option<String>,
+    pub rename_input: Entity<InputState>,
+    _rename: Subscription,
     _quit: Subscription,
     _picker: Subscription,
     _speed: Subscription,
@@ -131,6 +141,7 @@ impl PromitApp {
             }
         });
         let quit = cx.on_app_quit(|app, _| {
+            app.flush_device_files(true);
             // Joins the backend thread, which stops an OpenRGB server PromitRGB started.
             app.backend.take();
             async {}
@@ -159,6 +170,11 @@ impl PromitApp {
                 app.set_mode_speed(v.start(), cx);
             }
         });
+        let rename_input = cx.new(|cx| InputState::new(window, cx));
+        let rename_sub = cx.subscribe(&rename_input, |app, _, ev: &InputEvent, cx| match ev {
+            InputEvent::PressEnter { .. } | InputEvent::Blur => app.commit_rename(cx),
+            _ => {}
+        });
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         Self {
@@ -178,6 +194,12 @@ impl PromitApp {
             speed,
             mode_color_index: 0,
             speed_synced: None,
+            unsaved_files: HashSet::new(),
+            last_file_save: Instant::now(),
+            reapplied: HashSet::new(),
+            renaming: None,
+            rename_input,
+            _rename: rename_sub,
             _speed: speed_sub,
             _poll: poll,
             _appearance: Some(appearance),
@@ -189,8 +211,17 @@ impl PromitApp {
         let mut changed = false;
         let Some(backend) = &self.backend else { return };
         for ev in backend.drain() {
+            if let BackendEvent::Status(ConnectionStatus::Disconnected { .. }) = &ev {
+                // Device ids are per connection.
+                self.reapplied.clear();
+                self.direct_requested.clear();
+            }
             changed |= self.store.apply(ev);
         }
+        if changed && matches!(self.store.status, ConnectionStatus::Connected { .. }) {
+            self.reapply_on_connect();
+        }
+        self.flush_device_files(false);
         if changed {
             // Keep a selection; otherwise select the first device.
             let still_there = self

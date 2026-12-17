@@ -54,6 +54,10 @@ impl PromitApp {
                 });
             }
         }
+        if let Some(dev) = self.store.device_mut(id) {
+            dev.controller.active_mode = idx as i32;
+        }
+        self.note_working_state();
         self.mode_color_index = 0;
         if let Some(c) = mode.colors.first().filter(|_| !per_led) {
             self.picker
@@ -88,7 +92,16 @@ impl PromitApp {
                 mode_idx: idx as u32,
                 mode,
             });
+            self.note_working_state();
         }
+    }
+
+    /// Brings the picker and sliders in line after the mode changed.
+    pub fn after_mode_change(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.mode_color_index = 0;
+        self.speed_synced = None;
+        self.sync_picker(window, cx);
+        cx.notify();
     }
 
     pub fn set_mode_speed(&mut self, fraction: f32, cx: &mut Context<Self>) {

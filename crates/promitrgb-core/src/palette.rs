@@ -45,13 +45,16 @@ impl Palette {
 }
 
 /// Everything PromitRGB stores about one device, in `<config>/devices/<file stem>.json`.
-/// Later milestones add groups and presets here.
+/// Also holds the device's groups, presets and working state.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DeviceFile {
     /// Which device this is (for people reading the file, and to detect stem collisions).
     pub device: Option<DeviceKey>,
     pub palette: Palette,
+    /// Groups, presets and the working state.
+    #[serde(default)]
+    pub lighting: crate::presets::DeviceLighting,
 }
 
 impl DeviceFile {

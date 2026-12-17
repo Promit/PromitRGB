@@ -133,6 +133,7 @@ pub fn render(
 
     page()
         .child(header)
+        .child(super::preset_bar::render(app, d, cx))
         .child(super::mode_bar::render(app, d, cx))
         .child(div().flex().justify_center().child(board))
         .when(editable || app.mode_color_slot().is_some(), |s| {
