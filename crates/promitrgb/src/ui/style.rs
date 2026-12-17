@@ -55,6 +55,12 @@ pub mod size {
     pub const SELECTION_HALO: Pixels = px(2.);
     /// The outline on the key the paint tool is over (thinner than a selection, no halo).
     pub const PREVIEW_WIDTH: Pixels = px(2.);
+    /// The paint tool's brush-colour dot, and where it sits from the pointer's tip.
+    pub const BRUSH_DOT: Pixels = px(14.);
+    pub const BRUSH_DOT_OFFSET: gpui_kit::Point<Pixels> = gpui_kit::Point {
+        x: px(14.),
+        y: px(18.),
+    };
     pub const KEYBOARD_PADDING: Pixels = px(14.);
     pub const KEYBOARD_RADIUS: Pixels = px(12.);
     /// Window size on first launch.

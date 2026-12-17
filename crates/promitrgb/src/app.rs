@@ -125,6 +125,8 @@ pub struct PromitApp {
     pub stroke: Option<crate::tools::Stroke>,
     /// The key under the pointer, for the paint tool's preview.
     pub paint_hover: Option<usize>,
+    /// Where the pointer is over the keyboard (window coordinates), for the brush dot.
+    pub paint_pointer: Option<Point<Pixels>>,
     /// Layout files from `<config>/layouts`, tried before the generated layouts.
     pub layout_files: promitrgb_core::layout_file::LayoutFiles,
     /// Connected to a real server (not `--mock`): settings changes can reconnect.
@@ -253,6 +255,7 @@ impl PromitApp {
             picker_synced: None,
             stroke: None,
             paint_hover: None,
+            paint_pointer: None,
             live,
             running_launch_server,
             address_input,

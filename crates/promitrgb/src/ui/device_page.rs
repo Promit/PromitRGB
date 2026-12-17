@@ -148,6 +148,7 @@ pub fn render(
         .filter(|_| editable)
         .map(|d| d.local_bounds(&app.board));
     let selection_color = DeviceColors::from_theme(&theme).selection;
+    let brush_dot = app.brush_dot(cx);
     let board = div()
         .id("keyboard-board")
         .relative()
@@ -177,9 +178,34 @@ pub fn render(
             MouseButton::Left,
             cx.listener(|app, ev: &MouseDownEvent, _, cx| app.drag_start(ev, cx)),
         )
-        .on_mouse_move(
-            cx.listener(|app, ev: &MouseMoveEvent, window, cx| app.drag_move(ev, window, cx)),
-        )
+        // The brush colour, by the pointer's tip (below and right, clear of the hotspot).
+        .children(brush_dot.map(|(p, c)| {
+            div()
+                .absolute()
+                .left(p.x + size::BRUSH_DOT_OFFSET.x)
+                .top(p.y + size::BRUSH_DOT_OFFSET.y)
+                .size(size::BRUSH_DOT)
+                .rounded_full()
+                .bg(super::style::led(c))
+                .border_2()
+                .border_color(gpui_kit::white())
+                .shadow(vec![BoxShadow {
+                    color: hsla(0., 0., 0., 0.6),
+                    offset: point(px(0.), px(0.)),
+                    blur_radius: px(0.),
+                    spread_radius: px(1.),
+                    inset: false,
+                }])
+        }))
+        .on_hover(cx.listener(|app, hovered: &bool, _, cx| {
+            if !*hovered {
+                app.board_pointer(None, cx);
+            }
+        }))
+        .on_mouse_move(cx.listener(|app, ev: &MouseMoveEvent, window, cx| {
+            app.board_pointer(Some(ev.position), cx);
+            app.drag_move(ev, window, cx)
+        }))
         .on_mouse_up(
             MouseButton::Left,
             cx.listener(|app, _: &MouseUpEvent, window, cx| app.drag_end(window, cx)),

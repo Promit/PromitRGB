@@ -62,6 +62,27 @@ impl PromitApp {
         }
     }
 
+    /// The pointer moved over the keyboard (`None`: it left). Moves the brush dot.
+    pub fn board_pointer(&mut self, p: Option<Point<Pixels>>, cx: &mut Context<Self>) {
+        if self.paint_pointer != p {
+            self.paint_pointer = p;
+            if self.painting() {
+                cx.notify();
+            }
+        }
+    }
+
+    /// The brush colour and where to draw its dot (relative to the board), while painting
+    /// with the pointer over the keyboard.
+    pub fn brush_dot(&self, cx: &App) -> Option<(Point<Pixels>, Color)> {
+        if !self.painting() {
+            return None;
+        }
+        let p = self.paint_pointer? - self.board.origin.get();
+        let c = self.picker.read(cx).value().map(from_hsla)?;
+        Some((p, c))
+    }
+
     /// The colour the paint tool would put on `led` (the brush, while the pointer is on it).
     pub fn paint_preview(&self, led: usize, cx: &App) -> Option<Color> {
         if !self.painting() || self.paint_hover != Some(led) {
