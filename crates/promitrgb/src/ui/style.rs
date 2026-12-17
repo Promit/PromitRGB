@@ -20,15 +20,21 @@ pub mod size {
     pub const SECTION_GAP: Pixels = px(16.);
     pub const ROW_HEIGHT: Pixels = px(28.);
     pub const SMALL_GAP: Pixels = px(6.);
-    /// Colour swatches in lists and palettes.
-    #[allow(dead_code)] // palette (M5)
-    pub const SWATCH: Pixels = px(14.);
+    /// Palette swatches.
+    pub const PALETTE_SWATCH: Pixels = px(24.);
+    /// At most this many colours in use are shown.
+    pub const IN_USE_MAX: usize = 32;
+    pub const PICKER_COLUMN: Pixels = px(320.);
+    pub const PANEL_PADDING: Pixels = px(16.);
     /// Keyboard view: pixels per key unit, scaled to fit between these.
     pub const KEY_UNIT_MIN: Pixels = px(26.);
     pub const KEY_UNIT_MAX: Pixels = px(58.);
     /// Space between keys, as a fraction of a key unit.
     pub const KEY_GAP_FRACTION: f32 = 0.08;
     pub const KEY_RADIUS: Pixels = px(5.);
+    /// Selected keys: outline width, and the halo drawn around it.
+    pub const SELECTION_WIDTH: Pixels = px(3.);
+    pub const SELECTION_HALO: Pixels = px(2.);
     pub const KEYBOARD_PADDING: Pixels = px(14.);
     pub const KEYBOARD_RADIUS: Pixels = px(12.);
     /// Window size on first launch.
@@ -48,6 +54,8 @@ pub struct DeviceColors {
     pub key_label: Hsla,
     /// Outline of selected keys.
     pub selection: Hsla,
+    /// A thin contrasting ring outside the selection outline, so it reads on any key colour.
+    pub selection_halo: Hsla,
     /// Outline of the key under the pointer.
     #[allow(dead_code)] // hover highlight arrives with editing (M5)
     pub hover: Hsla,
@@ -64,6 +72,7 @@ impl DeviceColors {
                 keycap_border: hsla(30. / 360., 0.04, 0.24, 1.),
                 key_label: hsla(0., 0., 0.92, 1.),
                 selection: theme.primary,
+                selection_halo: hsla(0., 0., 1., 0.95),
                 hover: hsla(0., 0., 1., 0.5),
                 led_off: hsla(30. / 360., 0.03, 0.18, 1.),
             }
@@ -74,6 +83,7 @@ impl DeviceColors {
                 keycap_border: hsla(30. / 360., 0.05, 0.12, 1.),
                 key_label: hsla(0., 0., 0.95, 1.),
                 selection: theme.primary,
+                selection_halo: hsla(0., 0., 0.05, 0.95),
                 hover: hsla(0., 0., 1., 0.6),
                 led_off: hsla(30. / 360., 0.03, 0.28, 1.),
             }

@@ -3,12 +3,16 @@
 //! drawn by functions in `ui/`, which take the state they need, so any of them can be
 //! redesigned on its own.
 
-use std::time::Duration;
+use std::collections::{HashMap, HashSet};
+use std::time::{Duration, Instant};
 
+use gpui_kit::component::color_picker::{ColorPickerEvent, ColorPickerState};
 use gpui_kit::*;
 use promitrgb_core::backend::{BackendHandle, Command};
 use promitrgb_core::device::DeviceKey;
+use promitrgb_core::edit::DeviceEditor;
 use promitrgb_core::layout::PhysicalLayout;
+use promitrgb_core::palette::DeviceFile;
 use promitrgb_core::settings::{Settings, ThemeChoice};
 use promitrgb_core::store::DeviceStore;
 
@@ -36,6 +40,37 @@ impl Section {
     }
 }
 
+actions!(
+    promitrgb,
+    [
+        /// Undo the last colour change on the shown device.
+        Undo,
+        /// Redo a colour change.
+        Redo,
+        /// Select every LED of the shown device.
+        SelectAll,
+        /// Clear the selection.
+        SelectNone
+    ]
+);
+
+/// Key bindings for the actions: Cmd on macOS, Ctrl elsewhere.
+pub fn key_bindings() -> Vec<KeyBinding> {
+    #[cfg(target_os = "macos")]
+    let (undo, redo, redo2, all) = ("cmd-z", "cmd-shift-z", "cmd-y", "cmd-a");
+    #[cfg(not(target_os = "macos"))]
+    let (undo, redo, redo2, all) = ("ctrl-z", "ctrl-shift-z", "ctrl-y", "ctrl-a");
+    vec![
+        KeyBinding::new(undo, Undo, Some(KEY_CONTEXT)),
+        KeyBinding::new(redo, Redo, Some(KEY_CONTEXT)),
+        KeyBinding::new(redo2, Redo, Some(KEY_CONTEXT)),
+        KeyBinding::new(all, SelectAll, Some(KEY_CONTEXT)),
+        KeyBinding::new("escape", SelectNone, Some(KEY_CONTEXT)),
+    ]
+}
+
+pub const KEY_CONTEXT: &str = "PromitRGB";
+
 /// How often backend events are picked up.
 const POLL_INTERVAL: Duration = Duration::from_millis(16);
 
@@ -47,9 +82,24 @@ pub struct PromitApp {
     pub section: Section,
     /// The device shown on the Devices page, by identity so it survives reconnects.
     pub selected: Option<DeviceKey>,
+    /// Editing state per device, created on first edit.
+    pub editors: HashMap<DeviceKey, DeviceEditor>,
+    /// Per-device files (palette), loaded when a device is first shown.
+    pub files: HashMap<DeviceKey, DeviceFile>,
+    /// The shared colour picker; changes paint the current target.
+    pub picker: Entity<ColorPickerState>,
+    /// Set when the selection was made from a colour in use: painting then replaces that
+    /// colour everywhere instead of giving the keys individual colours.
+    pub color_selection: Option<promitrgb_core::Color>,
+    /// When the picker last painted, to merge a drag into one undo step.
+    pub last_paint: Option<Instant>,
+    /// Devices already switched to their per-LED mode this session.
+    pub direct_requested: HashSet<u32>,
+    pub focus: FocusHandle,
     _poll: Task<()>,
     _appearance: Option<Subscription>,
     _quit: Subscription,
+    _picker: Subscription,
 }
 
 impl PromitApp {
@@ -77,12 +127,34 @@ impl PromitApp {
             app.backend.take();
             async {}
         });
+        let picker =
+            cx.new(|cx| ColorPickerState::new(window, cx).default_value(gpui_kit::black()));
+        let picker_sub = cx.subscribe_in(
+            &picker,
+            window,
+            |app, _, ev: &ColorPickerEvent, window, cx| {
+                let ColorPickerEvent::Change(Some(c)) = ev else {
+                    return;
+                };
+                app.paint_from_picker(*c, window, cx);
+            },
+        );
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
         Self {
             settings,
             store: DeviceStore::default(),
             backend: Some(backend),
             section: Section::Devices,
             selected: None,
+            editors: HashMap::new(),
+            files: HashMap::new(),
+            picker,
+            color_selection: None,
+            last_paint: None,
+            direct_requested: HashSet::new(),
+            focus,
+            _picker: picker_sub,
             _poll: poll,
             _appearance: Some(appearance),
             _quit: quit,
@@ -113,7 +185,6 @@ impl PromitApp {
         }
     }
 
-    #[allow(dead_code)] // used once pages send changes (M3+)
     pub fn send(&self, cmd: Command) {
         if let Some(b) = &self.backend {
             b.send(cmd);
@@ -160,7 +231,7 @@ impl PromitApp {
         cx.notify();
     }
 
-    fn save_settings(&self) {
+    pub(crate) fn save_settings(&self) {
         if let Err(e) = self.settings.save(&promitrgb_core::settings::config_dir()) {
             log::warn!("could not save settings: {e}");
         }
@@ -173,6 +244,12 @@ impl Render for PromitApp {
         let theme = cx.theme();
         v_flex()
             .size_full()
+            .track_focus(&self.focus)
+            .key_context(KEY_CONTEXT)
+            .on_action(cx.listener(|app, _: &Undo, window, cx| app.undo(window, cx)))
+            .on_action(cx.listener(|app, _: &Redo, window, cx| app.redo(window, cx)))
+            .on_action(cx.listener(|app, _: &SelectAll, window, cx| app.select_all(window, cx)))
+            .on_action(cx.listener(|app, _: &SelectNone, window, cx| app.select_none(window, cx)))
             .bg(theme.background)
             .text_color(theme.foreground)
             .child(ui::title_bar::render(self, window, cx))

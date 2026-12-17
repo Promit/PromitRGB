@@ -7,7 +7,7 @@ use crate::wire::{Reader, Writer};
 
 /// One LED colour. On the wire it's a `u32` in `0x00BBGGRR` form, so the bytes are
 /// red, green, blue, then an unused byte.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Color {
     pub r: u8,

@@ -12,6 +12,7 @@
 
 mod app;
 mod assets;
+mod editing;
 mod theme;
 mod ui;
 
@@ -47,6 +48,7 @@ fn main() {
     application().with_assets(assets::Assets).run(move |cx| {
         init(cx);
         theme::init(cx, &settings);
+        cx.bind_keys(app::key_bindings());
         // Closing the window quits (and quitting stops a server we started).
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {

@@ -80,7 +80,17 @@ impl KeyboardView<'_> {
                 .border_1()
                 .border_color(t.keycap_border)
                 .p(px(2.))
-                .when(state.selected, |s| s.border_2().border_color(t.selection))
+                .when(state.selected, |s| {
+                    s.border(size::SELECTION_WIDTH)
+                        .border_color(t.selection)
+                        .shadow(vec![BoxShadow {
+                            color: t.selection_halo,
+                            offset: point(px(0.), px(0.)),
+                            blur_radius: px(0.),
+                            spread_radius: size::SELECTION_HALO,
+                            inset: false,
+                        }])
+                })
                 .child(
                     div()
                         .size_full()

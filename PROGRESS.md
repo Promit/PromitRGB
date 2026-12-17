@@ -2,7 +2,7 @@
 
 Working log for the unsupervised build. The plan is `../docs/promitrgb-plan.md` and the run rules are `../docs/run-rules.md` (both in the PromitRGB folder, outside this repo).
 
-**Status:** in progress. Current milestone: M5.
+**Status:** in progress. Current milestone: M6.
 
 ## How to check the tree
 
@@ -22,8 +22,8 @@ cargo deny check licenses bans sources
 | M2 App skeleton and themes | `m2-app` | Done, tag `m2` | `promitrgb-core` (UI-free state, mock backend), `promitrgb` app: activity bar, device list, device and settings pages, status bar, themed title bar; PromitRGB Light/Dark + System |
 | M3 Live connection | `m3-live` | Done, tag `m3` | `LiveBackend`: find server, else launch OpenRGB `--server` (no window), reconnect, follow notifications; stops only a server it started. Verified with the real G815 both ways |
 | M4 Keyboard view | `m4-keyboard` | Done, tag `m4` | `layout.rs`: standard ANSI/ISO keyboard by key name, matrix grid and LED strip fallbacks; GPUI keyboard view scaled to fit; ANSI/ISO toggle per device |
-| M5 Editing and palette | `m5-editing` | Next | |
-| M6 Layers and modes | | | |
+| M5 Editing and palette | `m5-editing` | Done, tag `m5` | Base + individual colours, click/Ctrl-click selection, picker, colours in use (Ctrl-click selects, then painting replaces everywhere), saved colours per device, recents, undo/redo with shortcuts. Verified on the G815 |
+| M6 Layers and modes | `m6-layers` | Next | |
 | M7 Presets | | | |
 
 ## Decisions made during the run
@@ -55,9 +55,18 @@ Choices the plan didn't settle, made so work could continue. All are easy to rev
 - **Keyboard drawing:** the G815's matrix map doesn't match physical key positions (columns drift between rows), so keyboards whose LEDs mostly carry OpenRGB's standard key names are drawn from a built-in full-size ANSI/ISO geometry instead. G-keys go in a column on the left, media keys above the number pad, the logo top left, other extras top right. Other devices use the matrix map as a grid, or a row of LEDs per zone. All of it is behind a `LayoutSource` trait, so user layout files can slot in ahead later.
 - **ANSI vs ISO:** a per-device toggle on the device page (default ANSI); keys that only exist on the other shape are hidden but keep their colours.
 
+- **Editing model:** each device has a base colour plus individual key colours (`promitrgb_core::edit`). Editing starts from the device's current colours (most common colour becomes the base). With nothing selected, painting sets the base colour.
+- **Replace everywhere:** Ctrl-click a colour in use selects every key showing it; painting while that selection stands replaces the colour in the model (base stays base) rather than giving those keys individual colours.
+- **Undo:** per device, 200 steps. Picker changes less than 0.6 s apart merge into one step, so a drag is one undo.
+- **Per-device file:** `<config>/devices/<name>-<hash>.json` holds the palette now, and will hold groups and presets.
+- **Writes:** every change sends the full colour list; the backend coalesces bursts. A device not in its per-LED mode is switched to it once, on the first edit.
+- **UI test driving:** `scripts/drive-promitrgb.ps1` (outside the repo) posts clicks straight to PromitRGB's window and screenshots it; nothing else on the desktop receives input. It can't hold Ctrl or Shift, so those gestures are covered by unit tests only.
+
 ## Deferred
 
 - **A crash of PromitRGB leaves a server it started running.** A Windows job object (and equivalents elsewhere) would tie the server's life to the app's; it needs platform API calls, so it's left for later.
+- **Rubber-band selection** (drag a box over keys) isn't in yet; click, Ctrl/Shift-click, Select all and select-by-colour are.
+- **Edits made by another client** while PromitRGB is editing a device are overwritten by PromitRGB's next change; the editor doesn't re-read the device once editing has started.
 - **No settings UI for the server yet** (path, arguments, address, launch toggle); they're in `settings.json`.
 - **Screenshot helper is Windows-only** (`scripts/screenshot-window.ps1`, outside the repo). Captures only PromitRGB's window.
 

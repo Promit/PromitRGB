@@ -1,0 +1,258 @@
+//! The editing panel under the device: what's selected, the colour picker, and the
+//! palette (colours in use, saved colours, recent colours).
+//!
+//! Swatch gestures: click paints the selection (or the base colour); Ctrl-click on a
+//! colour in use selects every key with it (painting then replaces it everywhere);
+//! right-click on a saved colour removes it.
+
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::color_picker::ColorPicker;
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use promitrgb_core::Color;
+use promitrgb_core::device::Device;
+use promitrgb_core::edit::colors_in_use;
+
+use super::style::{led, size};
+use super::widgets::heading;
+use crate::app::PromitApp;
+
+/// What a swatch does when clicked.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SwatchKind {
+    InUse,
+    Saved,
+    Recent,
+}
+
+fn swatch(
+    kind: SwatchKind,
+    idx: usize,
+    c: Color,
+    count: Option<usize>,
+    cx: &mut Context<PromitApp>,
+) -> impl IntoElement {
+    let theme = cx.theme().clone();
+    let tip = match (kind, count) {
+        (SwatchKind::InUse, Some(n)) => format!(
+            "{} · {n} LED{}\nClick: paint · Ctrl-click: select these keys",
+            c.to_hex(),
+            if n == 1 { "" } else { "s" }
+        ),
+        (SwatchKind::Saved, _) => format!("{}\nClick: paint · Right-click: remove", c.to_hex()),
+        _ => format!("{}\nClick: paint", c.to_hex()),
+    };
+    let id = SharedString::from(format!(
+        "swatch-{}-{idx}",
+        match kind {
+            SwatchKind::InUse => "use",
+            SwatchKind::Saved => "saved",
+            SwatchKind::Recent => "recent",
+        }
+    ));
+    div()
+        .id(id)
+        .size(size::PALETTE_SWATCH)
+        .flex_none()
+        .rounded(px(4.))
+        .border_1()
+        .border_color(theme.border)
+        .bg(led(c))
+        .cursor_pointer()
+        .hover(|s| s.border_color(theme.foreground))
+        .tooltip(move |window, cx| {
+            gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+        })
+        .on_click(cx.listener(move |app, ev: &ClickEvent, window, cx| {
+            let m = ev.modifiers();
+            if kind == SwatchKind::InUse && (m.control || m.platform) {
+                app.select_color(c, m.shift, window, cx);
+            } else {
+                app.paint(c, window, cx);
+            }
+        }))
+        .when(kind == SwatchKind::Saved, |s| {
+            s.on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |app, _, _, cx| app.unsave_color(c, cx)),
+            )
+        })
+}
+
+fn swatch_row(
+    title: &str,
+    empty: &str,
+    items: Vec<AnyElement>,
+    extra: Option<AnyElement>,
+    cx: &App,
+) -> impl IntoElement {
+    let theme = cx.theme();
+    v_flex()
+        .gap(size::SMALL_GAP)
+        .child(heading(title.to_string(), cx))
+        .child(
+            h_flex()
+                .flex_wrap()
+                .gap_1()
+                .when(items.is_empty() && extra.is_none(), |s| {
+                    s.child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(empty.to_string()),
+                    )
+                })
+                .children(items)
+                .children(extra),
+        )
+}
+
+pub fn render(app: &mut PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl IntoElement {
+    let theme = cx.theme().clone();
+    let key = d.key.clone();
+    let colors = app.display_colors(d);
+    let (selected, can_undo, can_redo) = match app.editor(&key) {
+        Some(e) => (e.selection.len(), e.can_undo(), e.can_redo()),
+        None => (0, false, false),
+    };
+    let target = if selected == 0 {
+        "Base colour: every key without a colour of its own".to_string()
+    } else if let Some(c) = app.color_selection {
+        format!(
+            "All {} keys that were {} (replaces it everywhere)",
+            selected,
+            c.to_hex()
+        )
+    } else {
+        format!(
+            "{selected} selected key{}",
+            if selected == 1 { "" } else { "s" }
+        )
+    };
+
+    let in_use: Vec<AnyElement> = colors_in_use(&colors)
+        .into_iter()
+        .take(size::IN_USE_MAX)
+        .enumerate()
+        .map(|(i, (c, n))| swatch(SwatchKind::InUse, i, c, Some(n), cx).into_any_element())
+        .collect();
+    let palette = app.device_file(&key).palette.clone();
+    let saved: Vec<AnyElement> = palette
+        .saved
+        .iter()
+        .enumerate()
+        .map(|(i, c)| swatch(SwatchKind::Saved, i, *c, None, cx).into_any_element())
+        .collect();
+    let add = Button::new("save-color")
+        .icon(gpui_kit::component::IconName::Plus)
+        .ghost()
+        .xsmall()
+        .tooltip("Save the current colour")
+        .on_click(cx.listener(|app, _, _, cx| app.save_current_color(cx)))
+        .into_any_element();
+    let recent: Vec<AnyElement> = palette
+        .recent
+        .iter()
+        .enumerate()
+        .map(|(i, c)| swatch(SwatchKind::Recent, i, *c, None, cx).into_any_element())
+        .collect();
+
+    let toolbar = h_flex()
+        .gap_1()
+        .child(
+            Button::new("undo")
+                .icon(gpui_kit::component::IconName::Undo2)
+                .ghost()
+                .small()
+                .tooltip("Undo (Ctrl+Z)")
+                .disabled(!can_undo)
+                .on_click(cx.listener(|app, _, window, cx| app.undo(window, cx))),
+        )
+        .child(
+            Button::new("redo")
+                .icon(gpui_kit::component::IconName::Redo2)
+                .ghost()
+                .small()
+                .tooltip("Redo (Ctrl+Y)")
+                .disabled(!can_redo)
+                .on_click(cx.listener(|app, _, window, cx| app.redo(window, cx))),
+        )
+        .child(div().w(px(8.)))
+        .child(
+            Button::new("select-all")
+                .label("Select all")
+                .ghost()
+                .small()
+                .tooltip("Ctrl+A")
+                .on_click(cx.listener(|app, _, window, cx| app.select_all(window, cx))),
+        )
+        .child(
+            Button::new("select-none")
+                .label("Select none")
+                .ghost()
+                .small()
+                .tooltip("Esc")
+                .disabled(selected == 0)
+                .on_click(cx.listener(|app, _, window, cx| app.select_none(window, cx))),
+        )
+        .child(
+            Button::new("clear-keys")
+                .label("Use base colour")
+                .ghost()
+                .small()
+                .tooltip("Remove the selected keys' own colours")
+                .disabled(selected == 0)
+                .on_click(cx.listener(|app, _, window, cx| app.clear_selected(window, cx))),
+        );
+
+    let picker_col = v_flex()
+        .gap(size::SMALL_GAP)
+        .w(size::PICKER_COLUMN)
+        .flex_none()
+        .child(heading("Colour", cx))
+        .child(
+            h_flex().gap_2().child(ColorPicker::new(&app.picker)).child(
+                div()
+                    .text_sm()
+                    .text_color(theme.muted_foreground)
+                    .child(target),
+            ),
+        );
+
+    v_flex()
+        .gap(size::SECTION_GAP)
+        .p(size::PANEL_PADDING)
+        .rounded(theme.radius_lg)
+        .border_1()
+        .border_color(theme.border)
+        .bg(theme.secondary)
+        .child(toolbar)
+        .child(
+            h_flex()
+                .items_start()
+                .gap(size::SECTION_GAP * 2.)
+                .child(picker_col)
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(size::SECTION_GAP)
+                        .child(swatch_row("In use", "", in_use, None, cx))
+                        .child(swatch_row(
+                            "Saved for this device",
+                            "",
+                            saved,
+                            Some(add),
+                            cx,
+                        ))
+                        .child(swatch_row(
+                            "Recent",
+                            "Colours you apply appear here.",
+                            recent,
+                            None,
+                            cx,
+                        )),
+                ),
+        )
+}

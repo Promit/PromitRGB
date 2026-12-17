@@ -4,6 +4,7 @@ pub mod activity_bar;
 pub mod device_page;
 pub mod keyboard;
 pub mod page;
+pub mod palette;
 pub mod side_panel;
 pub mod status_bar;
 pub mod style;

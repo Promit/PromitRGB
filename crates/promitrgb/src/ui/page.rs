@@ -10,13 +10,13 @@ use super::widgets::{heading, icon};
 use crate::app::{PromitApp, Section};
 
 pub fn render(
-    app: &PromitApp,
+    app: &mut PromitApp,
     window: &mut Window,
     cx: &mut Context<PromitApp>,
 ) -> impl IntoElement {
     let body: AnyElement = match app.section {
-        Section::Devices => match app.selected.as_ref().and_then(|k| app.store.by_key(k)) {
-            Some(d) => super::device_page::render(app, d, window, cx).into_any_element(),
+        Section::Devices => match app.shown_device().cloned() {
+            Some(d) => super::device_page::render(app, &d, window, cx).into_any_element(),
             None => empty(
                 "No device selected",
                 "Devices found by OpenRGB appear on the left.",

@@ -14,7 +14,7 @@ use super::widgets::icon;
 use crate::app::PromitApp;
 
 pub fn render(
-    app: &PromitApp,
+    app: &mut PromitApp,
     d: &Device,
     window: &mut Window,
     cx: &mut Context<PromitApp>,
@@ -87,20 +87,43 @@ pub fn render(
         - size::SIDE_PANEL_WIDTH
         - size::PAGE_PADDING * 2.;
     let unit = unit_for(&layout, available);
-    let no_state = |_: usize| KeyState::default();
+    let colors = app.display_colors(d);
+    let selection = app
+        .editor(&d.key)
+        .map(|e| e.selection.clone())
+        .unwrap_or_default();
+    let key_state = |led: usize| KeyState {
+        selected: selection.contains(led),
+    };
     let view = KeyboardView {
         device: d,
         layout: &layout,
-        colors: &c.colors,
+        colors: &colors,
         unit,
         colors_theme: DeviceColors::from_theme(&theme),
-        key_state: &no_state,
+        key_state: &key_state,
     };
-    let board = view.render(|_, key| key);
+    let board = view.render(|led, key| {
+        key.cursor_pointer()
+            .on_click(cx.listener(move |app, ev: &ClickEvent, window, cx| {
+                cx.stop_propagation();
+                app.click_key(led, ev.modifiers(), window, cx);
+            }))
+    });
+    let board = div()
+        .id("keyboard-board")
+        .child(board)
+        .on_click(cx.listener(|app, ev: &ClickEvent, window, cx| {
+            // A click on the chassis (not a key) clears the selection.
+            if !ev.modifiers().shift && !ev.modifiers().control {
+                app.select_none(window, cx);
+            }
+        }));
 
     page()
         .child(header)
         .child(div().flex().justify_center().child(board))
+        .child(super::palette::render(app, d, cx))
         .child(
             div()
                 .text_xs()
