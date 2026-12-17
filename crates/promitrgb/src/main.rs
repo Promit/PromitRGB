@@ -12,9 +12,11 @@
 
 mod app;
 mod assets;
+mod drag_select;
 mod editing;
 mod modes;
 mod presets;
+mod server_settings;
 mod theme;
 mod ui;
 
@@ -38,6 +40,7 @@ fn main() {
     env_logger_init();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let settings = Settings::load(&config_dir());
+    let live = !args.iter().any(|a| a == "--mock");
     let backend = match args.iter().position(|a| a == "--mock") {
         Some(i) => mock_backend(
             args.get(i + 1)
@@ -73,7 +76,7 @@ fn main() {
             ..component::TitleBar::window_options()
         };
         open_window(options, cx, move |window, cx| {
-            cx.new(|cx| app::PromitApp::new(settings, backend, window, cx))
+            cx.new(|cx| app::PromitApp::new(settings, backend, live, window, cx))
         })
         .detach_and_log_err(cx);
     });

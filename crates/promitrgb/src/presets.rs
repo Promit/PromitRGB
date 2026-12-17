@@ -233,9 +233,34 @@ impl PromitApp {
     }
 
     pub fn start_rename(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
-        self.renaming = Some(name.clone());
+        self.begin_rename(Renaming::Preset(name.clone()), name, window, cx);
+    }
+
+    pub fn start_group_rename(&mut self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(key) = self.selected.clone() else {
+            return;
+        };
+        let Some(name) = self
+            .editors
+            .get(&key)
+            .and_then(|e| e.lighting.group(id))
+            .map(|g| g.name.clone())
+        else {
+            return;
+        };
+        self.begin_rename(Renaming::Group(id), name, window, cx);
+    }
+
+    fn begin_rename(
+        &mut self,
+        what: Renaming,
+        current: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.renaming = Some(what);
         self.rename_input.update(cx, |s, cx| {
-            s.set_value(name, window, cx);
+            s.set_value(current, window, cx);
             s.focus(window, cx);
         });
         cx.notify();
@@ -243,19 +268,43 @@ impl PromitApp {
 
     /// Finishes renaming (on Enter or when the field loses focus).
     pub fn commit_rename(&mut self, cx: &mut Context<Self>) {
-        let Some(from) = self.renaming.take() else {
+        let Some(what) = self.renaming.take() else {
             return;
         };
-        let to = self.rename_input.read(cx).value().to_string();
+        let to = self.rename_input.read(cx).value().trim().to_string();
         let Some(key) = self.selected.clone() else {
             return;
         };
-        if to.trim() != from && self.device_file(&key).lighting.rename_preset(&from, &to) {
-            self.unsaved_files.insert(key);
-            self.flush_device_files(true);
+        match what {
+            Renaming::Preset(from) => {
+                if to != from && self.device_file(&key).lighting.rename_preset(&from, &to) {
+                    self.unsaved_files.insert(key);
+                    self.flush_device_files(true);
+                }
+            }
+            Renaming::Group(id) => {
+                if let Some(e) = self.editors.get_mut(&key)
+                    && !to.is_empty()
+                    && e.lighting.group(id).is_some_and(|g| g.name != to)
+                {
+                    e.change(|l| {
+                        if let Some(g) = l.group_mut(id) {
+                            g.name = to;
+                        }
+                    });
+                    self.note_working_state();
+                }
+            }
         }
         cx.notify();
     }
+}
+
+/// What the rename field is renaming.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Renaming {
+    Preset(String),
+    Group(u32),
 }
 
 fn resolved_is_none_and_not_direct(app: &PromitApp, key: &DeviceKey) -> bool {

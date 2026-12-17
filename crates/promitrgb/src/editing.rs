@@ -328,6 +328,32 @@ impl PromitApp {
     }
 }
 
+/// Selects `leds`, or adds them to the selection with `add`.
+impl PromitApp {
+    pub fn select_leds(
+        &mut self,
+        leds: Vec<usize>,
+        add: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((_, e)) = self.editor_mut() else {
+            return;
+        };
+        e.active_group = None;
+        let mut all: Vec<usize> = if add {
+            e.selection.iter().collect()
+        } else {
+            Vec::new()
+        };
+        all.extend(leds);
+        e.selection.set(all);
+        self.color_selection = None;
+        self.sync_picker(window, cx);
+        cx.notify();
+    }
+}
+
 // ---- groups (layers) ----
 
 impl PromitApp {

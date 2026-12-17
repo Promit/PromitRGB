@@ -1,7 +1,12 @@
 //! The main area: the page for the selected section.
 
-use gpui_kit::component::button::{Button, ButtonGroup};
-use gpui_kit::component::{ActiveTheme as _, Selectable as _, v_flex};
+use gpui_kit::component::button::{Button, ButtonGroup, ButtonVariants as _};
+use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::input::Input;
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, h_flex, v_flex,
+};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use promitrgb_core::settings::ThemeChoice;
 
@@ -17,6 +22,7 @@ pub fn render(
     let body: AnyElement = match app.section {
         Section::Devices => match app.shown_device().cloned() {
             Some(d) => super::device_page::render(app, &d, window, cx).into_any_element(),
+            None if app.store.devices().is_empty() => no_devices(app, cx),
             None => empty(
                 "No device selected",
                 "Devices found by OpenRGB appear on the left.",
@@ -117,23 +123,152 @@ fn settings_page(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoEleme
                         )),
                 ),
         )
+        .child(server_section(app, cx))
         .child(
-            v_flex()
-                .gap(size::SMALL_GAP)
-                .child(heading("OpenRGB server", cx))
+            div()
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .child(format!(
+                    "Settings folder: {}",
+                    promitrgb_core::settings::config_dir().display()
+                )),
+        )
+}
+
+fn field_row(label: &'static str, field: impl IntoElement, cx: &App) -> impl IntoElement {
+    h_flex()
+        .gap(size::SECTION_GAP)
+        .items_center()
+        .child(
+            div()
+                .w(size::SETTINGS_LABEL)
+                .flex_none()
+                .text_sm()
+                .text_color(cx.theme().muted_foreground)
+                .child(label),
+        )
+        .child(div().w(size::SETTINGS_FIELD).child(field))
+}
+
+fn server_section(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoElement {
+    let theme = cx.theme().clone();
+    let launch = app.settings.launch_server;
+    let this = cx.entity().downgrade();
+    let changed = app.server_fields_changed(cx);
+    v_flex()
+        .gap(size::SMALL_GAP)
+        .child(heading("OpenRGB server", cx))
+        .child(field_row(
+            "Address",
+            Input::new(&app.address_input).small(),
+            cx,
+        ))
+        .child(field_row(
+            "OpenRGB program",
+            Input::new(&app.path_input).small(),
+            cx,
+        ))
+        .child(field_row(
+            "",
+            Checkbox::new("launch-server")
+                .checked(launch)
+                .label("Start OpenRGB when no server is running")
+                .on_click(move |checked: &bool, _, cx| {
+                    let on = *checked;
+                    this.update(cx, |app, cx| app.set_launch_server(on, cx))
+                        .ok();
+                }),
+            cx,
+        ))
+        .child(field_row(
+            "",
+            h_flex()
+                .gap_2()
+                .items_center()
                 .child(
-                    div()
-                        .text_sm()
-                        .child(format!("Address: {}", app.settings.server_address)),
+                    Button::new("server-apply")
+                        .label(if changed {
+                            "Apply and reconnect"
+                        } else {
+                            "Reconnect"
+                        })
+                        .small()
+                        .when(changed, |b| b.primary())
+                        .disabled(!app.live)
+                        .on_click(
+                            cx.listener(|app, _, window, cx| app.apply_server_settings(window, cx)),
+                        ),
                 )
                 .child(
                     div()
-                        .text_sm()
+                        .text_xs()
                         .text_color(theme.muted_foreground)
-                        .child(format!(
-                            "Settings folder: {}",
-                            promitrgb_core::settings::config_dir().display()
-                        )),
+                        .child(if app.live {
+                            "A server PromitRGB started is stopped first; others are left running."
+                        } else {
+                            "Showing demo devices (--mock)."
+                        }),
                 ),
+            cx,
+        ))
+}
+
+/// Shown on the Devices page when there's nothing to show: why, and what to do.
+pub fn no_devices(app: &PromitApp, cx: &mut Context<PromitApp>) -> AnyElement {
+    use promitrgb_core::backend::ConnectionStatus as S;
+    let (title, text, show_settings) = match &app.store.status {
+        S::Connecting => ("Connecting to OpenRGB…", String::new(), false),
+        S::StartingServer => (
+            "Starting OpenRGB…",
+            "OpenRGB is looking for devices. This can take a little while.".to_string(),
+            false,
+        ),
+        S::Connected { .. } => match app.store.detection {
+            Some(p) if p < 100 => ("Looking for devices…", format!("OpenRGB is {p}% through detection."), false),
+            _ => (
+                "No devices",
+                "OpenRGB found no devices it can control. Check that they're enabled in OpenRGB's settings.".to_string(),
+                false,
+            ),
+        },
+        S::Disconnected { reason } => (
+            "Can't reach OpenRGB",
+            format!(
+                "{reason}. PromitRGB needs OpenRGB 1.1 or later, either running as a server or installed so PromitRGB can start it. It tries again every few seconds."
+            ),
+            true,
+        ),
+    };
+    let theme = cx.theme().clone();
+    v_flex()
+        .size_full()
+        .items_center()
+        .justify_center()
+        .gap(size::SMALL_GAP)
+        .child(
+            div()
+                .text_lg()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(title),
         )
+        .child(
+            div()
+                .max_w(size::SETTINGS_FIELD)
+                .text_sm()
+                .text_center()
+                .text_color(theme.muted_foreground)
+                .child(text),
+        )
+        .when(show_settings, |s| {
+            s.child(
+                Button::new("open-settings")
+                    .label("Server settings")
+                    .small()
+                    .outline()
+                    .on_click(
+                        cx.listener(|app, _, _, cx| app.select_section(Section::Settings, cx)),
+                    ),
+            )
+        })
+        .into_any_element()
 }

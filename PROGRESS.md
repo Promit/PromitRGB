@@ -2,7 +2,7 @@
 
 Working log for the unsupervised build. The plan is `../docs/promitrgb-plan.md` and the run rules are `../docs/run-rules.md` (both in the PromitRGB folder, outside this repo).
 
-**Status:** in progress. Current milestone: M8 (polish, beyond the plan).
+**Status:** in progress. Current milestone: none in progress. M0–M8 are done; see Deferred and Questions for what's next.
 
 ## How to check the tree
 
@@ -25,7 +25,7 @@ cargo deny check licenses bans sources
 | M5 Editing and palette | `m5-editing` | Done, tag `m5` | Base + individual colours, click/Ctrl-click selection, picker, colours in use (Ctrl-click selects, then painting replaces everywhere), saved colours per device, recents, undo/redo with shortcuts. Verified on the G815 |
 | M6 Layers and modes | `m6-layers` | Done, tag `m6` | Groups in a priority stack (show/hide, reorder, add/remove keys, delete), mode switching with speed, direction and mode colours. Verified on the G815 |
 | M7 Presets | `m7-presets` | Done, tag `m7` | Presets per device (switch, save, new, rename, delete), shared group membership, working state kept between runs and re-applied when the device connects. Verified on the G815 |
-| M8 Polish | `m8-polish` | Next | Items from Deferred that need no decisions from Promit |
+| M8 Polish | `m8-polish` | Done, tag `m8` | Server settings (address, OpenRGB path, auto-start, reconnect), a screen explaining why no devices show, group renaming, drag selection |
 
 ## Decisions made during the run
 
@@ -59,9 +59,9 @@ Choices the plan didn't settle, made so work could continue. All are easy to rev
 - **Editing model:** each device has a base colour plus individual key colours (`promitrgb_core::edit`). Editing starts from the device's current colours (most common colour becomes the base). With nothing selected, painting sets the base colour.
 - **Replace everywhere:** Ctrl-click a colour in use selects every key showing it; painting while that selection stands replaces the colour in the model (base stays base) rather than giving those keys individual colours.
 - **Undo:** per device, 200 steps. Picker changes less than 0.6 s apart merge into one step, so a drag is one undo.
-- **Per-device file:** `<config>/devices/<name>-<hash>.json` holds the palette now, and will hold groups and presets.
+- **Per-device file:** `<config>/devices/<name>-<hash>.json` holds the saved and recent colours, group definitions, presets and the working state.
 - **Writes:** every change sends the full colour list; the backend coalesces bursts. A device not in its per-LED mode is switched to it once, on the first edit.
-- **UI test driving:** `scripts/drive-promitrgb.ps1` (outside the repo) posts clicks straight to PromitRGB's window and screenshots it; nothing else on the desktop receives input. It can't hold Ctrl or Shift, so those gestures are covered by unit tests only.
+- **UI test driving:** `scripts/drive-promitrgb.ps1` (outside the repo) posts clicks, drags, wheel scrolls, typing and Enter straight to PromitRGB's window and screenshots it; nothing else on the desktop receives input. It can't hold Ctrl or Shift (GPUI reads those from the real keyboard state), so those gestures are covered by unit tests only.
 - **Layers:** the stack shows top to bottom: individual keys (always on top), groups in priority order, base colour. Making a group from a selection removes those keys' individual colours so the group shows. Clicking a group selects its keys and points the picker at the group's colour; clicking a key leaves group editing.
 - **Modes:** switching mode sends the mode as OpenRGB describes it and is never saved to the device. Returning to a per-key mode re-sends the edited colours. In modes with their own colour (Static, Breathing) the picker and palette set that colour and the keyboard previews it on every key; other modes show what OpenRGB reports, and key editing is off.
 - **Speed slider** is "slow → fast" whatever the device's numbers are (the G815 counts down from 200 to 10). It sends on release, not while dragging.
@@ -69,18 +69,20 @@ Choices the plan didn't settle, made so work could continue. All are easy to rev
 - **Working state is always kept:** every change is written (at most twice a second, and on exit) to the device file as `current`, so nothing is lost without saving a preset. On connect, each device with a saved working state gets it re-applied; a fresh OpenRGB doesn't keep Direct colours, so this is what brings a keyboard's lighting back.
 - **Group membership is per device:** each preset keeps its own group colours, order and on/off. A group made later shows up hidden in older presets; deleting a group removes it from all of them.
 - **Modes in presets** are found by name and kept within the device's current ranges, so a preset survives OpenRGB reordering modes.
+- **Server settings** live on the Settings page. "Apply and reconnect" saves them and starts a new connection; a server PromitRGB started is stopped first, others are left running. Extra OpenRGB arguments stay file-only (`openrgb_args` in settings.json), since splitting a single text field into arguments is error-prone with paths.
+- **No devices:** the Devices page says why (connecting, starting OpenRGB, detecting, nothing found, or can't reach OpenRGB with the reason) and links to the server settings.
+- **Drag selection** starts on the keyboard's chassis (between keys), so clicking keys is unchanged. Ctrl or Shift adds to the selection.
+- **Renaming:** double-click a preset or a group. Enter or clicking away saves; a blank or taken preset name is ignored. Group renames are undoable.
 
 ## Deferred
 
 - **A crash of PromitRGB leaves a server it started running.** A Windows job object (and equivalents elsewhere) would tie the server's life to the app's; it needs platform API calls, so it's left for later.
 - **Brightness** isn't shown: the G815 reports no brightness range. The control exists in `ModeControls` and needs a slider when a device has one.
 - **Per-zone modes** aren't in presets (no zone modes in the UI yet).
-- **Group names** can't be edited yet (they're "Group N"); renaming needs a text input in the layer row.
 - **Drag to reorder** layers: up/down buttons for now.
 - **Zones** (`SetZoneMode`, zone-level modes) aren't exposed; the G815 has one zone per area and doesn't need them.
-- **Rubber-band selection** (drag a box over keys) isn't in yet; click, Ctrl/Shift-click, Select all and select-by-colour are.
 - **Edits made by another client** while PromitRGB is editing a device are overwritten by PromitRGB's next change; the editor doesn't re-read the device once editing has started.
-- **No settings UI for the server yet** (path, arguments, address, launch toggle); they're in `settings.json`.
+- **Escape doesn't cancel a rename** (it saves on blur); a cancel needs an input-level key binding.
 - **Screenshot helper is Windows-only** (`scripts/screenshot-window.ps1`, outside the repo). Captures only PromitRGB's window.
 
 ## OpenRGB issues noticed
@@ -89,4 +91,9 @@ Nothing yet.
 
 ## Questions for Promit
 
-None yet.
+None block the work. These are judgement calls made during the run that are cheap to change:
+
+1. **Clicking a modified preset goes back to its saved version** (undoable). The alternative is that clicking the active preset does nothing, with a separate "Revert" button.
+2. **Layout of the device page:** header, preset row, mode row, keyboard, then one panel with colour, palette and layers side by side. The layers column could instead be a right-hand sidebar, which would keep the keyboard and layers visible together on shorter windows.
+3. **Working state is saved and re-applied automatically**, even without saving a preset. Some people may expect unsaved changes to be dropped on exit.
+4. **The keyboard preview in Static/Breathing** shows the mode colour on every key, an approximation of what the device does. Animated modes (Cycle) show OpenRGB's last per-key report, which doesn't match the device.

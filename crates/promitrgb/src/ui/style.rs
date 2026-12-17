@@ -31,6 +31,9 @@ pub mod size {
     pub const LAYER_CHIP: Pixels = px(16.);
     /// Width of the preset name field while renaming.
     pub const PRESET_RENAME: Pixels = px(160.);
+    /// Settings page: label column and field width.
+    pub const SETTINGS_LABEL: Pixels = px(140.);
+    pub const SETTINGS_FIELD: Pixels = px(480.);
     /// Width of the mode speed slider.
     pub const MODE_SLIDER: Pixels = px(200.);
     /// Keyboard view: pixels per key unit, scaled to fit between these.

@@ -31,7 +31,7 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
 
     for (i, p) in dl.presets.iter().enumerate() {
         let name = p.name.clone();
-        if app.renaming.as_deref() == Some(name.as_str()) {
+        if app.renaming == Some(crate::presets::Renaming::Preset(name.clone())) {
             row = row.child(
                 div()
                     .w(size::PRESET_RENAME)

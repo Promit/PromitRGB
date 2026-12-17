@@ -80,7 +80,7 @@ pub struct PromitApp {
     pub settings: Settings,
     pub store: DeviceStore,
     /// Taken (and so shut down) when the app quits, which stops a server we started.
-    backend: Option<BackendHandle>,
+    pub(crate) backend: Option<BackendHandle>,
     pub section: Section,
     /// The device shown on the Devices page, by identity so it survives reconnects.
     pub selected: Option<DeviceKey>,
@@ -112,9 +112,20 @@ pub struct PromitApp {
     /// Device ids (this connection) whose saved lighting has been re-applied.
     pub reapplied: HashSet<u32>,
     /// The preset being renamed, and the field for its new name.
-    pub renaming: Option<String>,
+    pub renaming: Option<crate::presets::Renaming>,
     pub rename_input: Entity<InputState>,
     _rename: Subscription,
+    /// The keyboard's geometry last frame, and a drag selection in progress.
+    pub board: crate::drag_select::BoardGeometry,
+    pub drag: Option<crate::drag_select::Drag>,
+    pub suppress_board_click: bool,
+    /// Connected to a real server (not `--mock`): settings changes can reconnect.
+    pub live: bool,
+    /// Server settings fields.
+    pub address_input: Entity<InputState>,
+    pub path_input: Entity<InputState>,
+    /// `launch_server` as the running connection uses it.
+    pub running_launch_server: bool,
     _quit: Subscription,
     _picker: Subscription,
     _speed: Subscription,
@@ -124,6 +135,7 @@ impl PromitApp {
     pub fn new(
         settings: Settings,
         backend: BackendHandle,
+        live: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -175,6 +187,30 @@ impl PromitApp {
             InputEvent::PressEnter { .. } | InputEvent::Blur => app.commit_rename(cx),
             _ => {}
         });
+        let address_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(Settings::default().server_address)
+                .default_value(settings.server_address.clone())
+        });
+        let found = promitrgb_core::server::find_openrgb(&Settings {
+            openrgb_path: None,
+            ..settings.clone()
+        });
+        let path_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(match &found {
+                    Some(p) => format!("Found: {}", p.display()),
+                    None => "Path to OpenRGB.exe".to_string(),
+                })
+                .default_value(
+                    settings
+                        .openrgb_path
+                        .as_ref()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_default(),
+                )
+        });
+        let running_launch_server = settings.launch_server;
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         Self {
@@ -200,6 +236,13 @@ impl PromitApp {
             renaming: None,
             rename_input,
             _rename: rename_sub,
+            board: Default::default(),
+            drag: None,
+            suppress_board_click: false,
+            live,
+            running_launch_server,
+            address_input,
+            path_input,
             _speed: speed_sub,
             _poll: poll,
             _appearance: Some(appearance),

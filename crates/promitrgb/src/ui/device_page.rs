@@ -112,10 +112,65 @@ pub fn render(
                 app.click_key(led, ev.modifiers(), window, cx);
             }))
     });
+    // Remember where keys are, for drag selection.
+    let pad = size::KEYBOARD_PADDING;
+    app.board.keys = layout
+        .keys
+        .iter()
+        .map(|k| {
+            let b = Bounds::new(
+                point(pad + unit * k.x, pad + unit * k.y),
+                gpui_kit::size(unit * k.w, unit * k.h),
+            );
+            (k.led, b)
+        })
+        .collect();
+    let origin = app.board.origin.clone();
+    let band = app
+        .drag
+        .filter(|_| editable)
+        .map(|d| d.local_bounds(&app.board));
+    let selection_color = DeviceColors::from_theme(&theme).selection;
     let board = div()
         .id("keyboard-board")
+        .relative()
         .child(board)
+        .child(
+            canvas(
+                move |bounds, _, _| origin.set(bounds.origin),
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full(),
+        )
+        .children(band.map(|b| {
+            div()
+                .absolute()
+                .left(b.origin.x)
+                .top(b.origin.y)
+                .w(b.size.width)
+                .h(b.size.height)
+                .border_1()
+                .border_color(selection_color)
+                .bg(selection_color.opacity(0.15))
+        }))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|app, ev: &MouseDownEvent, _, cx| app.drag_start(ev, cx)),
+        )
+        .on_mouse_move(
+            cx.listener(|app, ev: &MouseMoveEvent, window, cx| app.drag_move(ev, window, cx)),
+        )
+        .on_mouse_up(
+            MouseButton::Left,
+            cx.listener(|app, _: &MouseUpEvent, window, cx| app.drag_end(window, cx)),
+        )
         .on_click(cx.listener(|app, ev: &ClickEvent, window, cx| {
+            if std::mem::take(&mut app.suppress_board_click) {
+                return;
+            }
             // A click on the chassis (not a key) clears the selection.
             if !ev.modifiers().shift && !ev.modifiers().control {
                 app.select_none(window, cx);

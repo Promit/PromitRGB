@@ -3,6 +3,7 @@
 //! the colour picker edit the group's colour.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::Input;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, IconName, Sizable as _, h_flex, v_flex,
 };
@@ -76,17 +77,32 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
                     .border_color(theme.list_active_border)
             })
             .when(!is_active, |s| s.hover(|s| s.bg(theme.list_hover)))
-            .on_click(cx.listener(move |app, _, window, cx| app.activate_group(id, window, cx)))
+            .on_click(cx.listener(move |app, ev: &ClickEvent, window, cx| {
+                if ev.click_count() >= 2 {
+                    app.start_group_rename(id, window, cx);
+                } else {
+                    app.activate_group(id, window, cx);
+                }
+            }))
             .child(chip(g.color, cx))
             .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .when(!g.visible, |s| {
-                        s.text_color(theme.muted_foreground).line_through()
-                    })
-                    .child(g.name.clone()),
+                if app.renaming == Some(crate::presets::Renaming::Group(id)) {
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(Input::new(&app.rename_input).xsmall())
+                        .into_any_element()
+                } else {
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .when(!g.visible, |s| {
+                            s.text_color(theme.muted_foreground).line_through()
+                        })
+                        .child(g.name.clone())
+                        .into_any_element()
+                },
             )
             .child(
                 div()
@@ -158,6 +174,15 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
                 .text_xs()
                 .text_color(theme.muted_foreground)
                 .child("No groups. Select keys, then make a group to colour them together."),
+        );
+    }
+    if count > 0 {
+        list = list.child(
+            div()
+                .px_2()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child("Click a group to edit its colour; double-click to rename."),
         );
     }
     list = list.child(fixed_row(
