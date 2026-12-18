@@ -11,19 +11,19 @@ use promitrgb_core::layout::{CAPTION_HEIGHT, DeviceLayout};
 
 use super::style::{DeviceColors, led, size};
 
-/// Pixels per key unit, chosen to fit `available` width within the style's limits.
+/// Pixels per key unit, chosen to fit `available` width and the height limit, within
+/// the style's limits.
 pub fn unit_for(layout: &DeviceLayout, available: Pixels) -> Pixels {
     if layout.width <= 0. {
         return size::KEY_UNIT_MAX;
     }
     let fit = (available - size::KEYBOARD_PADDING * 2.) / layout.width;
-    // Captioned zones were packed for BLOCK_UNIT: don't blow them up to fill the width.
-    let max = if layout.blocks.is_empty() {
-        size::KEY_UNIT_MAX
+    let fit = if layout.height > 0. {
+        fit.min(size::BOARD_MAX_HEIGHT / layout.height)
     } else {
-        size::BLOCK_UNIT
+        fit
     };
-    fit.clamp(size::KEY_UNIT_MIN, max)
+    fit.clamp(size::KEY_UNIT_MIN, size::KEY_UNIT_MAX)
 }
 
 /// Relative brightness, 0..1, for choosing a readable label colour.

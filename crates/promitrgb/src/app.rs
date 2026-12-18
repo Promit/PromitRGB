@@ -147,6 +147,8 @@ pub struct PromitApp {
     window_title: String,
     /// Pauses and resumes waiting for the backend.
     pub pause_pending: std::collections::BTreeMap<DeviceKey, crate::pausing::Pending>,
+    /// Devices drawn as several zones: the zone tab on show (the first if absent).
+    pub zone_tabs: std::collections::BTreeMap<DeviceKey, usize>,
     /// Set when this connection's server can't pause devices (the reason), until the
     /// connection ends.
     pub pause_unavailable: Option<String>,
@@ -310,6 +312,7 @@ impl PromitApp {
             paint_pointer: None,
             window_title: String::new(),
             pause_pending: Default::default(),
+            zone_tabs: Default::default(),
             pause_unavailable: None,
             alert: None,
             sidebar_resizing: false,

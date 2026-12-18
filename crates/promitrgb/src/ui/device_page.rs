@@ -1,6 +1,7 @@
 //! The page for one device: header, then the device drawn with its current colours.
 
 use gpui_kit::component::button::{Button, ButtonGroup, ButtonVariants as _};
+use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -110,8 +111,32 @@ pub fn render(
     let available = window.viewport_size().width
         - super::side_panel::width(app, window)
         - size::PAGE_PADDING * 2.;
-    // Several zones: as many side by side as fit at a comfortable key size.
-    let layout = layout.wrapped((available - size::KEYBOARD_PADDING * 2.) / size::BLOCK_UNIT);
+    // Several zones: one at a time, picked by tab.
+    let zone_names = layout.block_names();
+    let zone_tab = app
+        .zone_tabs
+        .get(&d.key)
+        .copied()
+        .unwrap_or(0)
+        .min(zone_names.len().saturating_sub(1));
+    let layout = layout.block_only(zone_tab);
+    let zone_tabs = (zone_names.len() > 1).then(|| {
+        let key = d.key.clone();
+        let this = cx.entity().downgrade();
+        TabBar::new("zone-tabs")
+            .underline()
+            .menu(true)
+            .selected_index(zone_tab)
+            .children(zone_names.iter().map(|n| Tab::new().label(n.clone())))
+            .on_click(move |i, _, cx| {
+                let (key, i) = (key.clone(), *i);
+                this.update(cx, |app, cx| {
+                    app.zone_tabs.insert(key, i);
+                    cx.notify();
+                })
+                .ok();
+            })
+    });
     let unit = unit_for(&layout, available);
     let colors = app.display_colors(d);
     let selection = app
@@ -296,6 +321,7 @@ pub fn render(
         .child(header)
         .child(super::preset_bar::render(app, d, cx))
         .child(super::mode_bar::render(app, d, cx))
+        .children(zone_tabs)
         .child(div().flex().justify_center().child(board))
         .when(editable || app.mode_color_slot().is_some(), |s| {
             s.child(super::palette::render(app, d, cx))

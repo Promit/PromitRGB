@@ -175,12 +175,18 @@ impl PromitApp {
     }
 
     pub fn select_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Everything drawn: on a device shown one zone at a time, that zone.
+        let drawn: Vec<usize> = self.board.keys.iter().map(|(led, _)| *led).collect();
         let Some((d, e)) = self.editor_mut() else {
             return;
         };
         e.active_group = None;
         let n = d.led_count();
-        e.selection.set(0..n);
+        if drawn.is_empty() {
+            e.selection.set(0..n);
+        } else {
+            e.selection.set(drawn);
+        }
         self.color_selection = None;
         self.sync_picker(window, cx);
         cx.notify();

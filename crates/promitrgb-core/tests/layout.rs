@@ -136,31 +136,31 @@ fn multi_zone_matrices_get_a_captioned_block_each() {
 }
 
 #[test]
-fn wrapping_packs_blocks_into_rows() {
+fn one_block_at_a_time() {
     let d = hub();
-    let stacked = layout_for(&d, PhysicalLayout::Ansi);
-    let widest = stacked.blocks.iter().map(|b| b.w).fold(0., f32::max);
-    let l = stacked.wrapped(48.);
-    assert!(l.width <= 48. && l.width >= widest);
-    assert!(l.height < stacked.height);
-    // Blocks keep their keys: same offsets from the block origin as before.
-    for (a, b) in stacked.blocks.iter().zip(&l.blocks) {
-        for i in a.keys.clone() {
-            let (k0, k1) = (&stacked.keys[i], &l.keys[i]);
-            assert!(((k0.x - a.x) - (k1.x - b.x)).abs() < 1e-3);
-            assert!(((k0.y - a.y) - (k1.y - b.y)).abs() < 1e-3);
-        }
+    let all = layout_for(&d, PhysicalLayout::Ansi);
+    for (i, b) in all.blocks.iter().enumerate() {
+        let one = all.block_only(i);
+        assert!(one.blocks.is_empty());
+        let leds: Vec<usize> = one.keys.iter().map(|k| k.led).collect();
+        let want: Vec<usize> = all.keys[b.keys.clone()].iter().map(|k| k.led).collect();
+        assert_eq!(leds, want);
+        // Drawn from the origin, caption gone, the zone's own size.
+        assert!(one.keys.iter().all(|k| k.x >= 0. && k.y >= -1e-3));
+        assert!(one.width <= b.w + 1e-3 && one.height <= b.h - CAPTION_HEIGHT + 1e-3);
     }
-    // No two blocks overlap.
-    for (i, a) in l.blocks.iter().enumerate() {
-        for b in &l.blocks[i + 1..] {
-            let apart =
-                a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
-            assert!(apart, "{} overlaps {}", a.caption, b.caption);
-        }
-    }
-    // Too narrow for any two: one block per row, the same as stacked.
-    assert_eq!(stacked.wrapped(1.).height, stacked.height);
+    // Past the end: the whole layout.
+    assert_eq!(all.block_only(all.blocks.len()), all);
+}
+
+#[test]
+fn block_names_drop_the_shared_words() {
+    let d = hub();
+    let names = layout_for(&d, PhysicalLayout::Ansi).block_names();
+    assert_eq!(names[0], "RX RGB 1");
+    assert_eq!(names[1], "H150i RGB");
+    assert_eq!(names[2], "COOLER PUMP LCD");
+    assert_eq!(names[3], "QX RGB 1");
 }
 
 #[test]
@@ -171,5 +171,6 @@ fn single_zone_devices_have_no_blocks() {
     }
     let l = layout_for(&d, PhysicalLayout::Ansi);
     assert!(l.blocks.is_empty());
-    assert_eq!(l.wrapped(10.), l);
+    assert_eq!(l.block_only(0), l);
+    assert!(l.block_names().is_empty());
 }

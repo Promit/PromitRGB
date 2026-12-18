@@ -8,8 +8,8 @@
 //!    (G-keys, media keys, logo, lighting) are placed around it by name. This is what
 //!    makes a keyboard look like a keyboard rather than a grid.
 //! 2. [`MatrixGrid`]: any zone with a matrix map, one cell per matrix position. A device
-//!    with several zones gets one captioned [`Block`] per zone, which the view packs into
-//!    rows to fit its width ([`DeviceLayout::wrapped`]).
+//!    with several zones gets one captioned [`Block`] per zone, which the view shows one
+//!    at a time ([`DeviceLayout::block_only`], named by [`DeviceLayout::block_names`]).
 //! 3. [`LedStrip`]: everything else, one row per zone.
 //!
 //! Later, user layout files (an image plus key rectangles) become another source ahead of
@@ -63,8 +63,7 @@ pub struct Block {
 
 /// Height of a block's caption, in key units.
 pub const CAPTION_HEIGHT: f32 = 0.8;
-/// Space between blocks side by side, and between rows of blocks, in key units.
-const BLOCK_GAP_X: f32 = 1.;
+/// Space between stacked blocks, in key units.
 const BLOCK_GAP_Y: f32 = 0.5;
 
 /// How a device is drawn.
@@ -143,33 +142,42 @@ impl DeviceLayout {
         self.height = ends.iter().map(|e| e.1).fold(0., f32::max);
     }
 
-    /// The blocks packed left to right into rows no wider than `max_width` key units
-    /// (a block wider than that gets a row of its own). Layouts without blocks are
-    /// returned as they are.
-    pub fn wrapped(&self, max_width: f32) -> DeviceLayout {
-        let mut out = self.clone();
-        if self.blocks.is_empty() {
-            return out;
-        }
-        let (mut x, mut y, mut row_h) = (0f32, 0f32, 0f32);
-        for (bi, b) in self.blocks.iter().enumerate() {
-            if x > 0. && x + b.w > max_width {
-                x = 0.;
-                y += row_h + BLOCK_GAP_Y;
-                row_h = 0.;
-            }
-            let (dx, dy) = (x - b.x, y - b.y);
-            for k in &mut out.keys[b.keys.clone()] {
-                k.x += dx;
-                k.y += dy;
-            }
-            out.blocks[bi].x = x;
-            out.blocks[bi].y = y;
-            x += b.w + BLOCK_GAP_X;
-            row_h = row_h.max(b.h);
+    /// Just block `index`'s keys, without its caption, as a layout of its own.
+    /// Layouts without blocks (or an index past the end) are returned as they are.
+    pub fn block_only(&self, index: usize) -> DeviceLayout {
+        let Some(b) = self.blocks.get(index) else {
+            return self.clone();
+        };
+        let mut out = DeviceLayout {
+            keys: self.keys[b.keys.clone()].to_vec(),
+            blocks: Vec::new(),
+            ..self.clone()
+        };
+        for k in &mut out.keys {
+            k.x -= b.x;
+            k.y -= b.y + CAPTION_HEIGHT;
         }
         out.measure();
         out
+    }
+
+    /// Short names for the blocks: their captions without the words every caption
+    /// starts with ("iCUE LINK QX RGB 1", "iCUE LINK RX RGB 1" -> "QX RGB 1", "RX RGB 1").
+    pub fn block_names(&self) -> Vec<String> {
+        let words: Vec<Vec<&str>> = self
+            .blocks
+            .iter()
+            .map(|b| b.caption.split_whitespace().collect())
+            .collect();
+        let mut common = 0;
+        if words.len() > 1 {
+            // Leave at least one word of every caption.
+            let shortest = words.iter().map(Vec::len).min().unwrap_or(0);
+            while common + 1 < shortest && words.iter().all(|w| w[common] == words[0][common]) {
+                common += 1;
+            }
+        }
+        words.iter().map(|w| w[common..].join(" ")).collect()
     }
 }
 
