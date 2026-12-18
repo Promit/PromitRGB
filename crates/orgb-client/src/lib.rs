@@ -118,6 +118,10 @@ struct Pending {
     /// The packet ID and device ID being waited for.
     want: Option<(PacketId, Option<u32>)>,
     got: Option<Reply>,
+    /// The last request answered with a response: its ACK, if the server sends one, is
+    /// still on its way. It arrives before anything for the next request (one connection,
+    /// in order), and must not be taken as the next request's "ACK without response".
+    trailing_ack: Option<(PacketId, Option<u32>)>,
 }
 
 /// How a request ended.
@@ -473,11 +477,19 @@ fn route(packet: ServerPacket, shared: &Shared, tx: &Sender<Event>, ack_profiles
     // A waiting request gets its response first.
     {
         let mut p = shared.pending.lock().unwrap();
-        if let Some((want, dev)) = p.want {
+        // The ACK for an already answered request: only an event.
+        if let (ServerPacket::Ack { dev_id, acked, .. }, Some((t_id, t_dev))) =
+            (&packet, p.trailing_ack)
+            && *acked == t_id
+            && (t_dev.is_none() || t_dev == Some(*dev_id))
+        {
+            p.trailing_ack = None;
+        } else if let Some((want, dev)) = p.want {
             let frame_dev = packet_dev_id(&packet);
             let id_matches = response_id(&packet) == Some(want);
             let dev_matches = dev.is_none() || dev == frame_dev;
             if id_matches && dev_matches && p.got.is_none() {
+                p.trailing_ack = Some((want, dev));
                 p.got = Some(Reply::Response(packet));
                 shared.pending_cv.notify_all();
                 return;

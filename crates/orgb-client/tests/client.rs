@@ -211,6 +211,22 @@ fn concurrent_requests_are_serialised() {
     }
 }
 
+/// An answered request's ACK that arrives after the next request has started belongs
+/// to the answered one: the next request still gets its own response.
+#[test]
+fn late_ack_is_not_the_next_requests_answer() {
+    let config = FakeConfig {
+        ack_delay: Some(Duration::from_millis(30)),
+        ..FakeConfig::default()
+    };
+    let server = FakeServer::start_with(vec![g815()], config);
+    let client = Client::connect(server.addr(), opts()).unwrap();
+    for _ in 0..5 {
+        let ctl = client.controller(1).unwrap();
+        assert_eq!(ctl.leds.len(), 117);
+    }
+}
+
 // ---- replays of real captures -------------------------------------------------------
 
 fn load_capture(name: &str) -> Capture {

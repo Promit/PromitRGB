@@ -88,12 +88,12 @@ mod windows {
     }
 }
 
-#[cfg(test)]
+// The guard only does anything on Windows, so only there is there anything to test.
+#[cfg(all(test, windows))]
 mod tests {
     use super::*;
 
     /// Dropping the guard ends the child (as our own exit would).
-    #[cfg(windows)]
     #[test]
     fn dropping_the_guard_ends_the_child() {
         let mut child = std::process::Command::new("cmd")

@@ -37,6 +37,9 @@ pub struct FakeConfig {
     pub announce: bool,
     /// ACK every client packet.
     pub ack_all: bool,
+    /// Wait this long before sending an ACK that follows a response, so it reaches the
+    /// client late (as it can over a slow link). Tests the client's reply matching.
+    pub ack_delay: Option<std::time::Duration>,
     /// After a change, send `RGBCONTROLLER_SIGNALUPDATE` to every connected client.
     pub signal_updates: bool,
 }
@@ -49,6 +52,7 @@ impl Default for FakeConfig {
             server_flags: ServerFlags::SUPPORTS_RGBCONTROLLER,
             announce: true,
             ack_all: true,
+            ack_delay: None,
             signal_updates: true,
         }
     }
@@ -235,7 +239,16 @@ fn client_loop(mut stream: TcpStream, inner: Arc<Inner>) {
                 ));
             }
             inner.state.lock().unwrap().received.push(packet);
+            let mut answered = false;
             for (to_all, reply) in replies {
+                let is_ack = matches!(reply, ServerPacket::Ack { .. });
+                if is_ack
+                    && answered
+                    && let Some(delay) = inner.config.ack_delay
+                {
+                    std::thread::sleep(delay);
+                }
+                answered |= !is_ack;
                 if to_all {
                     broadcast(&inner, &reply);
                 } else if stream.write_all(&reply.encode()).is_err() {
