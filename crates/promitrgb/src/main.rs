@@ -14,6 +14,7 @@ mod app;
 mod assets;
 mod device_settings;
 mod drag_select;
+mod drivers;
 mod editing;
 mod layout_files;
 mod modes;

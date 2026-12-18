@@ -14,7 +14,8 @@ use orgb_proto::{
 };
 
 use crate::backend::{
-    BackendEvent, BackendHandle, Command, ConnectionStatus, NO_DEVICE_PAUSE, PauseError, next_batch,
+    BackendEvent, BackendHandle, Command, ConnectionStatus, NO_DEVICE_PAUSE, PauseError,
+    drivers_from_settings, next_batch,
 };
 use crate::device::{Device, DeviceKey};
 use crate::server::{self, LaunchedServer, WaitError};
@@ -252,6 +253,16 @@ impl Worker {
                         }
                         Err(ended) => return ended,
                     },
+                    Command::GetDrivers => {
+                        self.emit(BackendEvent::Drivers(Self::drivers(&client)));
+                        Ok(())
+                    }
+                    Command::SetDrivers(changes) => {
+                        if let Err(ended) = self.set_drivers(&client, &events, &changes) {
+                            return ended;
+                        }
+                        Ok(())
+                    }
                     cmd => self.apply(&client, cmd),
                 };
                 if let Err(e) = result {
@@ -306,6 +317,73 @@ impl Worker {
     // "excluded_devices" when it detects them, which releases them to other software.
     // Pausing adds a device to that list and rescans; a server that still lists the
     // device afterwards doesn't support it.
+
+    // ---- drivers ----
+    //
+    // OpenRGB's detectors, each turned on or off in the Detectors setting's "detectors"
+    // map. Detection reads the map every time, so a change takes effect on a rescan.
+
+    /// Why this connection can't change the server's drivers, if it can't.
+    fn driver_access(client: &Client) -> Result<(), String> {
+        let flags = client.server_info().flags.unwrap_or(ServerFlags::empty());
+        if !flags.contains(ServerFlags::SUPPORTS_SETTINGSMANAGER) {
+            return Err(
+                "This OpenRGB server doesn't share its settings, so its drivers can't be changed from PromitRGB. Use OpenRGB's own settings."
+                    .into(),
+            );
+        }
+        if !flags.contains(ServerFlags::LOCAL_CLIENT) {
+            return Err(
+                "Only programs on the OpenRGB server's own computer can change its drivers.".into(),
+            );
+        }
+        Ok(())
+    }
+
+    /// The server's drivers, sorted by name.
+    fn drivers(client: &Client) -> Result<Vec<crate::backend::Driver>, String> {
+        Self::driver_access(client)?;
+        match client.request(
+            ClientPacket::GetSettings("Detectors".into()),
+            PacketId::SettingsManagerGetSettings,
+        ) {
+            Ok(ServerPacket::Settings(s)) => {
+                let v: serde_json::Value = serde_json::from_str(&s)
+                    .map_err(|e| format!("The server's driver list couldn't be read: {e}"))?;
+                Ok(drivers_from_settings(&v))
+            }
+            Ok(other) => Err(format!("The server answered {other:?}")),
+            Err(e) => Err(format!("Couldn't read the server's drivers: {e}")),
+        }
+    }
+
+    /// Turns drivers on or off, saves that, rescans, and reports the list as it is now.
+    fn set_drivers(
+        &self,
+        client: &Client,
+        events: &Receiver<Event>,
+        changes: &[(String, bool)],
+    ) -> Result<(), Ended> {
+        if let Err(e) = Self::driver_access(client) {
+            self.emit(BackendEvent::Drivers(Err(e)));
+            return Ok(());
+        }
+        let map: serde_json::Map<String, serde_json::Value> = changes
+            .iter()
+            .map(|(name, on)| (name.clone(), serde_json::Value::Bool(*on)))
+            .collect();
+        let json = serde_json::json!({ "Detectors": { "detectors": map } });
+        let sent = client
+            .send(&ClientPacket::ModifySettings(json.to_string()))
+            .and_then(|()| client.send(&ClientPacket::SaveSettings));
+        if let Err(e) = sent {
+            self.emit(BackendEvent::Error(format!("Couldn't change drivers: {e}")));
+        } else {
+            self.rescan(client, events)?;
+        }
+        self.emit(BackendEvent::Drivers(Self::drivers(client)));
+        Ok(())
+    }
 
     /// Whether this connection may change the server's settings.
     fn settings_access(client: &Client) -> Result<(), PauseError> {
@@ -492,7 +570,11 @@ impl Worker {
     fn apply(&self, client: &Client, cmd: Command) -> Result<(), orgb_client::Error> {
         match cmd {
             // Handled in `session`.
-            Command::Shutdown | Command::Pause(_) | Command::Resume(_) => {}
+            Command::Shutdown
+            | Command::Pause(_)
+            | Command::Resume(_)
+            | Command::GetDrivers
+            | Command::SetDrivers(_) => {}
             Command::Refresh => self.refresh(client)?,
             Command::SetColors { id, colors } => client.update_leds(id, &colors)?,
             Command::SetCustomMode { id } => {

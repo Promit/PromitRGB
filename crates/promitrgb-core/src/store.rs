@@ -74,7 +74,8 @@ impl DeviceStore {
             // The app handles these; the device list follows from the server.
             BackendEvent::Paused { .. }
             | BackendEvent::Resumed { .. }
-            | BackendEvent::PauseUnavailable(_) => false,
+            | BackendEvent::PauseUnavailable(_)
+            | BackendEvent::Drivers(_) => false,
             BackendEvent::Error(e) => {
                 self.errors.push(e);
                 if self.errors.len() > MAX_ERRORS {

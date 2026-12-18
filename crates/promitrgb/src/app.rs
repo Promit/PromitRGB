@@ -147,6 +147,10 @@ pub struct PromitApp {
     window_title: String,
     /// Pauses and resumes waiting for the backend.
     pub pause_pending: std::collections::BTreeMap<DeviceKey, crate::pausing::Pending>,
+    /// OpenRGB's drivers, as shown on the Settings page, and the field that filters them.
+    pub drivers: crate::drivers::DriverState,
+    pub driver_search: Entity<InputState>,
+    _driver_search: Subscription,
     /// Devices drawn as several zones: the zone tab on show (the first if absent).
     pub zone_tabs: std::collections::BTreeMap<DeviceKey, usize>,
     /// Set when this connection's server can't pause devices (the reason), until the
@@ -239,6 +243,12 @@ impl PromitApp {
             InputEvent::PressEnter { .. } | InputEvent::Blur => app.commit_rename(cx),
             _ => {}
         });
+        let driver_search = cx.new(|cx| InputState::new(window, cx).placeholder("Search drivers"));
+        let driver_search_sub = cx.subscribe(&driver_search, |_, _, ev: &InputEvent, cx| {
+            if matches!(ev, InputEvent::Change) {
+                cx.notify();
+            }
+        });
         let setting_input = cx.new(|cx| InputState::new(window, cx));
         let setting_input_sub = cx.subscribe(&setting_input, |app, _, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::PressEnter { .. } | InputEvent::Blur) {
@@ -313,6 +323,9 @@ impl PromitApp {
             window_title: String::new(),
             pause_pending: Default::default(),
             zone_tabs: Default::default(),
+            drivers: Default::default(),
+            driver_search,
+            _driver_search: driver_search_sub,
             pause_unavailable: None,
             alert: None,
             sidebar_resizing: false,
@@ -341,6 +354,16 @@ impl PromitApp {
             ) = &ev
             {
                 self.reset_pause_state();
+                self.reset_drivers();
+            }
+            if let BackendEvent::Status(ConnectionStatus::Connected { .. }) = &ev
+                && self.section == Section::Settings
+            {
+                self.request_drivers();
+            }
+            if self.on_drivers_event(&ev) {
+                changed = true;
+                continue;
             }
             if self.on_pause_event(&ev) {
                 changed = true;
@@ -393,6 +416,9 @@ impl PromitApp {
     }
 
     pub fn select_section(&mut self, s: Section, cx: &mut Context<Self>) {
+        if s == Section::Settings && self.section != Section::Settings {
+            self.request_drivers();
+        }
         self.section = s;
         cx.notify();
     }

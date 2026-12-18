@@ -77,6 +77,9 @@ pub struct State {
     pub excluded: Vec<(u32, Controller)>,
     /// `SaveSettings` requests received.
     pub settings_saves: u32,
+    /// The `Detectors` setting's `detectors` map (detector name -> on), merged from
+    /// clients' changes like OpenRGB's settings.
+    pub detectors: serde_json::Map<String, serde_json::Value>,
 }
 
 impl State {
@@ -327,17 +330,26 @@ fn handle(inner: &Inner, packet: &ClientPacket) -> Vec<(bool, ServerPacket)> {
             return vec![(false, ServerPacket::SetServerFlags(cfg.server_flags))];
         }
         P::ModifySettings(json) | P::SetSettings(json) => {
-            if let Ok(v) = serde_json::from_str::<serde_json::Value>(json)
-                && let Some(list) = v
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(json) {
+                if let Some(list) = v
                     .pointer("/Detectors/excluded_devices")
                     .and_then(|l| l.as_array())
-            {
-                st.excluded_devices = list.clone();
+                {
+                    st.excluded_devices = list.clone();
+                }
+                if let Some(map) = v
+                    .pointer("/Detectors/detectors")
+                    .and_then(|m| m.as_object())
+                {
+                    for (name, on) in map {
+                        st.detectors.insert(name.clone(), on.clone());
+                    }
+                }
             }
         }
         P::GetSettings(key) => {
             let value = if key == "Detectors" {
-                serde_json::json!({ "detectors": {}, "excluded_devices": st.excluded_devices })
+                serde_json::json!({ "detectors": st.detectors, "excluded_devices": st.excluded_devices })
             } else {
                 serde_json::json!({})
             };

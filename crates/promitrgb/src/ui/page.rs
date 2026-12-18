@@ -168,6 +168,7 @@ fn settings_page(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoEleme
                 ),
         )
         .child(server_section(app, cx))
+        .child(super::drivers::section(app, cx))
         .child(layout_files_section(app, cx))
         .child(
             div()
@@ -272,8 +273,8 @@ pub fn no_devices(app: &PromitApp, cx: &mut Context<PromitApp>) -> AnyElement {
             Some(p) if p < 100 => ("Looking for devices…", format!("OpenRGB is {p}% through detection."), false),
             _ => (
                 "No devices",
-                "OpenRGB found no devices it can control. Check that they're enabled in OpenRGB's settings.".to_string(),
-                false,
+                "OpenRGB found no devices it can control. Check that their drivers are on in Settings.".to_string(),
+                true,
             ),
         },
         S::Disconnected { reason } => (

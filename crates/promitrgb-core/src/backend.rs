@@ -49,6 +49,12 @@ pub enum Command {
     Pause(DeviceKey),
     /// Take a paused device back. Answered with [`BackendEvent::Resumed`].
     Resume(DeviceKey),
+    /// Read the server's drivers (OpenRGB's detectors). Answered with
+    /// [`BackendEvent::Drivers`].
+    GetDrivers,
+    /// Turn drivers on or off by name, save that in the server's settings, and rescan
+    /// so it takes effect. Answered with [`BackendEvent::Drivers`].
+    SetDrivers(Vec<(String, bool)>),
     /// Stop the backend thread.
     Shutdown,
 }
@@ -101,6 +107,33 @@ pub enum BackendEvent {
         key: DeviceKey,
         result: Result<(), PauseError>,
     },
+    /// The server's drivers, sorted by name, or why they can't be shown or changed.
+    Drivers(Result<Vec<Driver>, String>),
+}
+
+/// One of the server's drivers: an OpenRGB detector, which finds one kind of device.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Driver {
+    pub name: String,
+    pub enabled: bool,
+}
+
+/// The drivers in a `Detectors` settings object (`{"detectors": {name: on}}`), by name.
+pub fn drivers_from_settings(detectors: &serde_json::Value) -> Vec<Driver> {
+    let mut list: Vec<Driver> = detectors
+        .get("detectors")
+        .and_then(|d| d.as_object())
+        .map(|map| {
+            map.iter()
+                .map(|(name, on)| Driver {
+                    name: name.clone(),
+                    enabled: on.as_bool().unwrap_or(true),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    list.sort_by_key(|d| d.name.to_lowercase());
+    list
 }
 
 /// Why a device couldn't be paused or resumed.
@@ -223,7 +256,12 @@ fn command_device(c: &Command) -> Option<u32> {
         | Command::SaveMode { id, .. }
         | Command::SetDeviceSetting { id, .. }
         | Command::RefreshDeviceSettings { id } => Some(*id),
-        Command::Refresh | Command::Shutdown | Command::Pause(_) | Command::Resume(_) => None,
+        Command::Refresh
+        | Command::Shutdown
+        | Command::Pause(_)
+        | Command::Resume(_)
+        | Command::GetDrivers
+        | Command::SetDrivers(_) => None,
     }
 }
 
@@ -270,9 +308,24 @@ impl MockBackend {
                 .into_iter()
                 .map(|(id, c)| Device::new(id, c))
                 .collect();
+            // One driver per demo device, plus a couple with nothing to find.
+            let mut drivers: Vec<Driver> = devices
+                .iter()
+                .map(|d| Driver {
+                    name: d.name().to_string(),
+                    enabled: true,
+                })
+                .chain(["Demo Light Strip", "Demo Mousemat"].map(|n| Driver {
+                    name: n.into(),
+                    enabled: false,
+                }))
+                .collect();
+            drivers.sort_by_key(|d| d.name.to_lowercase());
             let mut mock = Mock {
                 paused: Vec::new(),
                 can_pause,
+                drivers,
+                disabled: Vec::new(),
             };
             let _ = tx.send(BackendEvent::Status(ConnectionStatus::Connected {
                 server: "Mock devices".into(),
@@ -301,6 +354,10 @@ struct Mock {
     /// Paused devices, set aside until resumed.
     paused: Vec<Device>,
     can_pause: bool,
+    /// One driver per device (named after it); a device whose driver is off is set
+    /// aside in `disabled`.
+    drivers: Vec<Driver>,
+    disabled: Vec<Device>,
 }
 
 impl Mock {
@@ -340,6 +397,30 @@ impl Mock {
                 });
                 true
             }
+            Command::GetDrivers => {
+                let _ = tx.send(BackendEvent::Drivers(Ok(self.drivers.clone())));
+                true
+            }
+            Command::SetDrivers(changes) => {
+                for (name, on) in changes {
+                    if let Some(d) = self.drivers.iter_mut().find(|d| &d.name == name) {
+                        d.enabled = *on;
+                    }
+                }
+                let off = |d: &Device, drivers: &[Driver]| {
+                    drivers.iter().any(|v| v.name == d.name() && !v.enabled)
+                };
+                devices.append(&mut self.disabled);
+                let (gone, keep): (Vec<Device>, Vec<Device>) = std::mem::take(devices)
+                    .into_iter()
+                    .partition(|d| off(d, &self.drivers));
+                *devices = keep;
+                devices.sort_by_key(|d| d.id);
+                self.disabled = gone;
+                let _ = tx.send(BackendEvent::Devices(devices.clone()));
+                let _ = tx.send(BackendEvent::Drivers(Ok(self.drivers.clone())));
+                true
+            }
             other => apply_to_devices(devices, other, tx),
         }
     }
@@ -355,7 +436,11 @@ fn apply_to_devices(devices: &mut [Device], cmd: &Command, tx: &Sender<BackendEv
     match cmd {
         Command::Shutdown => return false,
         // Handled by `Mock::apply`; the mock's settings only change when set.
-        Command::Pause(_) | Command::Resume(_) | Command::RefreshDeviceSettings { .. } => {}
+        Command::Pause(_)
+        | Command::Resume(_)
+        | Command::GetDrivers
+        | Command::SetDrivers(_)
+        | Command::RefreshDeviceSettings { .. } => {}
         Command::Refresh => {
             let _ = tx.send(BackendEvent::Devices(devices.to_vec()));
         }

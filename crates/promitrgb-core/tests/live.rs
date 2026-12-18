@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use orgb_fake::{FakeConfig, FakeServer};
 use orgb_proto::{Color, Controller, ServerFlags};
 use promitrgb_core::backend::{
-    BackendEvent, BackendHandle, Command, ConnectionStatus, MockBackend, PauseError,
+    BackendEvent, BackendHandle, Command, ConnectionStatus, Driver, MockBackend, PauseError,
 };
 use promitrgb_core::device::DeviceKey;
 use promitrgb_core::live::LiveBackend;
@@ -309,4 +309,68 @@ fn paused_devices_on_a_server_that_cant_pause_are_reported() {
         _ => None,
     });
     assert!(err.unsupported);
+}
+
+fn drivers(ev: &BackendEvent) -> Option<Result<Vec<Driver>, String>> {
+    match ev {
+        BackendEvent::Drivers(r) => Some(r.clone()),
+        _ => None,
+    }
+}
+
+#[test]
+fn drivers_are_listed_and_changed_with_a_rescan() {
+    let server = settings_server(true);
+    server.with_state(|s| {
+        s.detectors.insert("Logitech G815".into(), true.into());
+        s.detectors.insert("ASUS Aura".into(), false.into());
+    });
+    let backend = LiveBackend::spawn(settings_for(server.addr()));
+    let mut store = DeviceStore::default();
+    wait(&backend, &mut store, "devices", |s| s.devices().len() == 1);
+
+    backend.send(Command::GetDrivers);
+    let list = wait_for(&backend, &mut store, "drivers", drivers).unwrap();
+    assert_eq!(
+        list,
+        vec![
+            Driver {
+                name: "ASUS Aura".into(),
+                enabled: false
+            },
+            Driver {
+                name: "Logitech G815".into(),
+                enabled: true
+            },
+        ]
+    );
+
+    backend.send(Command::SetDrivers(vec![("ASUS Aura".into(), true)]));
+    let list = wait_for(&backend, &mut store, "drivers after change", drivers).unwrap();
+    assert!(list.iter().all(|d| d.enabled));
+    // Only the change is sent, saved, and a rescan follows.
+    server.with_state(|s| {
+        assert_eq!(s.detectors.len(), 2);
+        assert_eq!(s.settings_saves, 1);
+        assert!(
+            s.received
+                .iter()
+                .any(|p| matches!(p, orgb_proto::ClientPacket::RequestRescanDevices))
+        );
+    });
+}
+
+#[test]
+fn drivers_need_settings_access() {
+    let server = FakeServer::start(vec![g815()]);
+    let backend = LiveBackend::spawn(settings_for(server.addr()));
+    let mut store = DeviceStore::default();
+    wait(&backend, &mut store, "devices", |s| s.devices().len() == 1);
+    backend.send(Command::GetDrivers);
+    let err = wait_for(&backend, &mut store, "drivers", drivers).unwrap_err();
+    assert!(err.contains("doesn't share its settings"), "{err}");
+    // Changing them is refused the same way, without touching the server.
+    backend.send(Command::SetDrivers(vec![("X".into(), true)]));
+    assert!(wait_for(&backend, &mut store, "drivers", drivers).is_err());
+    assert_eq!(server.with_state(|s| s.settings_saves), 0);
 }
