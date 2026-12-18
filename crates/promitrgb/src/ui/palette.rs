@@ -118,6 +118,12 @@ pub fn render(app: &mut PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> i
         Some(e) => (e.selection.len(), e.can_undo(), e.can_redo()),
         None => (0, false, false),
     };
+    // Whether any selected key has a colour of its own to remove.
+    let selection_has_own = app.editor(&key).is_some_and(|e| {
+        e.selection
+            .iter()
+            .any(|led| e.lighting.individual.contains_key(&led))
+    });
     let per_led = app.per_led_active();
     let active_group = app.editor(&key).and_then(|e| {
         e.active_group
@@ -238,15 +244,21 @@ pub fn render(app: &mut PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> i
                         .disabled(selected == 0)
                         .on_click(cx.listener(|app, _, window, cx| app.select_none(window, cx))),
                 )
-                .child(
-                    Button::new("clear-keys")
-                        .label("Use base colour")
-                        .ghost()
-                        .small()
-                        .tooltip("Remove the selected keys' own colours (right-click: one key)")
-                        .disabled(selected == 0)
-                        .on_click(cx.listener(|app, _, window, cx| app.clear_selected(window, cx))),
-                )
+                .when(selection_has_own, |row| {
+                    row.child(
+                        Button::new("clear-keys")
+                            .label("Remove colour")
+                            .ghost()
+                            .small()
+                            .tooltip(
+                                "Remove the selected keys' own colours; they show their \
+                                 group or base colour again (right-click: one key)",
+                            )
+                            .on_click(
+                                cx.listener(|app, _, window, cx| app.clear_selected(window, cx)),
+                            ),
+                    )
+                })
         });
 
     let picker_col = v_flex()

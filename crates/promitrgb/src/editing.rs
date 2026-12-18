@@ -279,7 +279,7 @@ impl PromitApp {
         }
     }
 
-    /// Removes the selected keys' own colours, so they show the base colour again.
+    /// Removes the selected keys' own colours, so they show their group or the base again.
     pub fn clear_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((_, e)) = self.editor_mut() else {
             return;

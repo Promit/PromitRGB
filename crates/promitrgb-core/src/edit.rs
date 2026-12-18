@@ -95,7 +95,7 @@ impl Lighting {
         }
     }
 
-    /// Removes these LEDs' individual colours (they show the base again).
+    /// Removes these LEDs' individual colours (they show their group or the base again).
     pub fn clear_leds(&mut self, leds: impl IntoIterator<Item = usize>) {
         for i in leds {
             self.individual.remove(&i);
