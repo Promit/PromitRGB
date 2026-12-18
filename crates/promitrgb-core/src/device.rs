@@ -115,6 +115,27 @@ impl Device {
         self.controller.leds.len()
     }
 
+    /// The named parts (segments) of one zone, or of every zone, with the device LEDs
+    /// each covers. Segments reaching past their zone are cut to fit; empty ones are
+    /// left out.
+    pub fn segments(&self, zone: Option<usize>) -> Vec<(String, std::ops::Range<usize>)> {
+        let c = &self.controller;
+        let starts = c.zone_start_indices();
+        c.zones
+            .iter()
+            .enumerate()
+            .filter(|(zi, _)| zone.is_none_or(|z| z == *zi))
+            .flat_map(|(zi, z)| {
+                let (zone_start, zone_end) = (starts[zi], starts[zi] + z.leds_count as usize);
+                z.segments.iter().filter_map(move |s| {
+                    let start = (zone_start + s.start_idx as usize).min(zone_end);
+                    let end = (start + s.leds_count as usize).min(zone_end);
+                    (end > start).then(|| (s.name.clone(), start..end))
+                })
+            })
+            .collect()
+    }
+
     pub fn colors(&self) -> &[Color] {
         &self.controller.colors
     }

@@ -119,6 +119,7 @@ pub fn render(
         .copied()
         .unwrap_or(0)
         .min(zone_names.len().saturating_sub(1));
+    let segment_zone = (!zone_names.is_empty()).then_some(zone_tab);
     let layout = layout.block_only(zone_tab);
     let zone_tabs = (zone_names.len() > 1).then(|| {
         let key = d.key.clone();
@@ -322,6 +323,9 @@ pub fn render(
         .child(super::preset_bar::render(app, d, cx))
         .child(super::mode_bar::render(app, d, cx))
         .children(zone_tabs)
+        .when(editable, |p| {
+            p.children(segment_buttons(d, segment_zone, &selection, cx))
+        })
         .child(div().flex().justify_center().child(board))
         .when(editable || app.mode_color_slot().is_some(), |s| {
             s.child(super::palette::render(app, d, cx))
@@ -351,6 +355,45 @@ pub fn render(
             p.child(super::device_settings::render(app, &settings, cx))
         })
         .into_any_element()
+}
+
+/// One button per named part (segment) of the zone on show: a click selects its LEDs,
+/// Shift or Ctrl adds them. `None` when there are no parts.
+fn segment_buttons(
+    d: &Device,
+    zone: Option<usize>,
+    selection: &promitrgb_core::edit::Selection,
+    cx: &mut Context<PromitApp>,
+) -> Option<impl IntoElement> {
+    let segments = d.segments(zone);
+    if segments.is_empty() {
+        return None;
+    }
+    let theme = cx.theme().clone();
+    Some(
+        h_flex()
+            .flex_wrap()
+            .gap_1()
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .mr_1()
+                    .child("Parts"),
+            )
+            .children(segments.into_iter().enumerate().map(|(i, (name, leds))| {
+                let all_selected = leds.clone().all(|l| selection.contains(l));
+                Button::new(("segment", i))
+                    .label(name)
+                    .outline()
+                    .xsmall()
+                    .selected(all_selected)
+                    .tooltip("Select these LEDs (Shift or Ctrl adds)")
+                    .on_click(cx.listener(move |app, ev: &ClickEvent, window, cx| {
+                        app.select_segment(leds.clone(), ev.modifiers(), window, cx)
+                    }))
+            })),
+    )
 }
 
 /// Export the generated layout as a file to edit, or reload files after editing.

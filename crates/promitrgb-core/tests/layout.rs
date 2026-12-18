@@ -174,3 +174,27 @@ fn single_zone_devices_have_no_blocks() {
     assert_eq!(l.block_only(0), l);
     assert!(l.block_names().is_empty());
 }
+
+#[test]
+fn segments_cover_their_zone_leds() {
+    let d = hub();
+    let starts = d.controller.zone_start_indices();
+    // Zone 3 is the first QX fan: four rings, back to back.
+    let parts = d.segments(Some(3));
+    let names: Vec<&str> = parts.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(
+        names,
+        ["Intake ring", "Exhaust ring", "Intake hub", "Exhaust hub"]
+    );
+    let s = starts[3];
+    assert_eq!(parts[0].1, s..s + 12);
+    assert_eq!(parts[3].1, s + 30..s + 34);
+    // Every zone: all segments, each within the device.
+    let all = d.segments(None);
+    assert_eq!(
+        all.iter().map(|(_, r)| r.len()).sum::<usize>(),
+        d.led_count()
+    );
+    // No segments on the G815.
+    assert!(g815().segments(None).is_empty());
+}

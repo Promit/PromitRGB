@@ -174,6 +174,34 @@ impl PromitApp {
         cx.notify();
     }
 
+    /// A segment button: just these LEDs, or with Shift/Ctrl add them (or take them
+    /// away if they're all selected already).
+    pub fn select_segment(
+        &mut self,
+        leds: std::ops::Range<usize>,
+        modifiers: Modifiers,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((_, e)) = self.editor_mut() else {
+            return;
+        };
+        e.active_group = None;
+        if modifiers.shift || modifiers.control || modifiers.platform {
+            if leds.clone().all(|l| e.selection.contains(l)) {
+                let keep: Vec<usize> = e.selection.iter().filter(|l| !leds.contains(l)).collect();
+                e.selection.set(keep);
+            } else {
+                e.selection.add(leds);
+            }
+        } else {
+            e.selection.set(leds);
+        }
+        self.color_selection = None;
+        self.sync_picker(window, cx);
+        cx.notify();
+    }
+
     pub fn select_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // Everything drawn: on a device shown one zone at a time, that zone.
         let drawn: Vec<usize> = self.board.keys.iter().map(|(led, _)| *led).collect();
