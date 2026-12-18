@@ -132,7 +132,9 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
                     .small()
                     .ghost()
                     .tooltip(format!("Delete \"{name}\" (the current lighting stays)"))
-                    .on_click(cx.listener(move |app, _, _, cx| app.delete_preset(&name, cx))),
+                    .on_click(cx.listener(move |app, _, window, cx| {
+                        app.confirm_delete_preset(name.clone(), window, cx)
+                    })),
             )
         })
         .child(div().w(px(8.)))
@@ -151,7 +153,7 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
                 .label("Import…")
                 .small()
                 .ghost()
-                .tooltip("Add a preset from a file and switch to it (Ctrl+Z goes back)")
-                .on_click(cx.listener(|app, _, window, cx| app.import_preset(window, cx))),
+                .tooltip("Add presets from files (you can pick several) and switch to the last one")
+                .on_click(cx.listener(|app, _, window, cx| app.import_presets(window, cx))),
         )
 }

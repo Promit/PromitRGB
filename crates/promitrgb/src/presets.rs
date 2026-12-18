@@ -8,7 +8,9 @@ use promitrgb_core::backend::Command;
 use promitrgb_core::device::DeviceKey;
 use promitrgb_core::edit::DeviceEditor;
 use promitrgb_core::modes::ModeControls;
-use promitrgb_core::preset_file::{PresetFile, SourceDevice};
+use std::path::PathBuf;
+
+use promitrgb_core::preset_file::{PresetFile, PresetFileError, SourceDevice};
 use promitrgb_core::presets::{ModeSnapshot, Preset};
 use promitrgb_core::settings::config_dir;
 
@@ -388,26 +390,29 @@ impl PromitApp {
         .detach();
     }
 
-    /// Asks for a preset file, adds it to the shown device's presets and switches to it
-    /// (undoable).
-    pub fn import_preset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Asks for preset files, adds them to the shown device's presets and switches to
+    /// the last one (undoable). Files that can't be imported are listed in one message.
+    pub fn import_presets(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(key) = self.selected.clone() else {
             return;
         };
         let answer = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
-            multiple: false,
+            multiple: true,
             prompt: Some("Import".into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = answer.await else {
                 return;
             };
-            let Some(path) = paths.into_iter().next() else {
-                return;
-            };
-            let loaded = PresetFile::load(&path);
+            let loaded: Vec<_> = paths
+                .into_iter()
+                .map(|p| {
+                    let f = PresetFile::load(&p);
+                    (p, f)
+                })
+                .collect();
             this.update_in(cx, |app, window, cx| {
                 app.finish_import(&key, loaded, window, cx)
             })
@@ -419,37 +424,116 @@ impl PromitApp {
     fn finish_import(
         &mut self,
         key: &DeviceKey,
-        loaded: Result<PresetFile, promitrgb_core::preset_file::PresetFileError>,
+        loaded: Vec<(PathBuf, Result<PresetFile, PresetFileError>)>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some(count) = self.store.by_key(key).map(|d| d.led_count()) else {
             return;
         };
-        let file = match loaded.and_then(|f| f.check_fits(count).map(|()| f)) {
-            Ok(f) => f,
-            Err(e) => {
-                self.store
-                    .errors
-                    .push(format!("Couldn't import the preset: {e}"));
-                cx.notify();
-                return;
-            }
+        let total = loaded.len();
+        let file_name = |p: &PathBuf| {
+            p.file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| p.display().to_string())
         };
-        if file.device.name != key.name || file.device.led_count != count {
-            self.store.errors.push(format!(
-                "Imported a preset made for {}: keys may not line up",
-                file.device.name
-            ));
-        }
+        let mut failed = Vec::new();
+        let mut notes = Vec::new();
+        let mut last = None;
         // Keep edits to groups made since the last change before adding new ones.
         self.note_working_state();
-        let name = self.device_file(key).lighting.import_preset(file.preset);
+        for (path, result) in loaded {
+            let file = match result.and_then(|f| f.check_fits(count).map(|()| f)) {
+                Ok(f) => f,
+                Err(e) => {
+                    failed.push(format!("{}: {e}", file_name(&path)));
+                    continue;
+                }
+            };
+            if file.device.name != key.name || file.device.led_count != count {
+                notes.push(format!(
+                    "{}: made for {}, so keys may not line up",
+                    file_name(&path),
+                    file.device.name
+                ));
+            }
+            last = Some(self.device_file(key).lighting.import_preset(file.preset));
+        }
         self.unsaved_files.insert(key.clone());
-        if self.selected.as_ref() == Some(key) {
+        if let Some(name) = last
+            && self.selected.as_ref() == Some(key)
+        {
             self.switch_preset(&name, window, cx);
         }
         self.flush_device_files(true);
         cx.notify();
+
+        if failed.is_empty() && notes.is_empty() {
+            return;
+        }
+        let (level, message) = if failed.is_empty() {
+            (
+                PromptLevel::Info,
+                "Presets imported, with a warning".to_string(),
+            )
+        } else if failed.len() == total {
+            (
+                PromptLevel::Warning,
+                if total == 1 {
+                    "The preset couldn't be imported".to_string()
+                } else {
+                    "None of the presets could be imported".to_string()
+                },
+            )
+        } else {
+            (
+                PromptLevel::Warning,
+                format!(
+                    "{} of {total} presets couldn't be imported; {} added",
+                    failed.len(),
+                    if total - failed.len() == 1 {
+                        "the other was"
+                    } else {
+                        "the others were"
+                    }
+                ),
+            )
+        };
+        let detail = failed
+            .into_iter()
+            .chain(notes)
+            .collect::<Vec<_>>()
+            .join("\n");
+        // The message only reports; wait for it to be closed and ignore the answer.
+        let answer = window.prompt(level, &message, Some(&detail), &["OK"], cx);
+        cx.spawn(async move |_, _| {
+            answer.await.ok();
+        })
+        .detach();
+    }
+
+    /// Asks before deleting a preset; deleting can't be undone.
+    pub fn confirm_delete_preset(
+        &mut self,
+        name: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let answer = window.prompt(
+            PromptLevel::Warning,
+            &format!("Delete the preset \"{name}\"?"),
+            Some("The keyboard keeps its current lighting. This can't be undone."),
+            &[
+                PromptButton::Other("Delete".into()),
+                PromptButton::Cancel("Cancel".into()),
+            ],
+            cx,
+        );
+        cx.spawn(async move |this, cx| {
+            if answer.await == Ok(0) {
+                this.update(cx, |app, cx| app.delete_preset(&name, cx)).ok();
+            }
+        })
+        .detach();
     }
 }
