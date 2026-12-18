@@ -82,6 +82,19 @@ impl PromitApp {
     }
 
     pub fn toggle_driver(&mut self, name: &str, on: bool, cx: &mut Context<Self>) {
+        self.set_driver(name, on);
+        cx.notify();
+    }
+
+    /// Turns every named driver on or off (not applied until "Apply and rescan").
+    pub fn set_drivers(&mut self, names: &[String], on: bool, cx: &mut Context<Self>) {
+        for name in names {
+            self.set_driver(name, on);
+        }
+        cx.notify();
+    }
+
+    fn set_driver(&mut self, name: &str, on: bool) {
         let reported = self
             .drivers
             .list
@@ -94,7 +107,6 @@ impl PromitApp {
         } else {
             self.drivers.edits.insert(name.to_string(), on);
         }
-        cx.notify();
     }
 
     /// Saves the changed switches on the server and rescans.

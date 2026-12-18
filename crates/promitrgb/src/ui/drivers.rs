@@ -120,6 +120,43 @@ fn driver_list(app: &PromitApp, list: &[Driver], cx: &mut Context<PromitApp>) ->
         }
     }
 
+    // The drivers listed under open brands: what the bulk buttons change.
+    let shown: Vec<(String, bool)> = rows
+        .iter()
+        .filter_map(|r| match r {
+            Row::Driver { name, on, .. } => Some((name.clone(), *on)),
+            Row::Brand { .. } => None,
+        })
+        .collect();
+    let to_on: Vec<String> = shown
+        .iter()
+        .filter(|(_, on)| !on)
+        .map(|(n, _)| n.clone())
+        .collect();
+    let to_off: Vec<String> = shown
+        .iter()
+        .filter(|(_, on)| *on)
+        .map(|(n, _)| n.clone())
+        .collect();
+    let bulk = h_flex()
+        .gap_1()
+        .child(
+            Button::new("drivers-all-on")
+                .label(format!("Turn on shown ({})", to_on.len()))
+                .small()
+                .outline()
+                .disabled(state.busy || to_on.is_empty())
+                .on_click(cx.listener(move |app, _, _, cx| app.set_drivers(&to_on, true, cx))),
+        )
+        .child(
+            Button::new("drivers-all-off")
+                .label(format!("Turn off shown ({})", to_off.len()))
+                .small()
+                .outline()
+                .disabled(state.busy || to_off.is_empty())
+                .on_click(cx.listener(move |app, _, _, cx| app.set_drivers(&to_off, false, cx))),
+        );
+
     let filter = ButtonGroup::new("driver-filter")
         .outline()
         .small()
@@ -216,7 +253,9 @@ fn driver_list(app: &PromitApp, list: &[Driver], cx: &mut Context<PromitApp>) ->
                         .w(size::SETTINGS_LABEL * 2.)
                         .child(Input::new(&app.driver_search).small().cleanable(true)),
                 )
-                .child(filter),
+                .child(filter)
+                .child(div().flex_1())
+                .child(bulk),
         )
         .children(actions)
         .child(
