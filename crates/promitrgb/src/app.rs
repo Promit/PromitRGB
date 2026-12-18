@@ -138,6 +138,8 @@ pub struct PromitApp {
     pub paint_pointer: Option<Point<Pixels>>,
     /// The title last given to the system window.
     window_title: String,
+    /// The sidebar's edge is being dragged.
+    pub sidebar_resizing: bool,
     /// Layout files from `<config>/layouts`, tried before the generated layouts.
     pub layout_files: promitrgb_core::layout_file::LayoutFiles,
     /// Connected to a real server (not `--mock`): settings changes can reconnect.
@@ -268,6 +270,7 @@ impl PromitApp {
             paint_hover: None,
             paint_pointer: None,
             window_title: String::new(),
+            sidebar_resizing: false,
             live,
             running_launch_server,
             address_input,
@@ -321,6 +324,23 @@ impl PromitApp {
     pub fn select_section(&mut self, s: Section, cx: &mut Context<Self>) {
         self.section = s;
         cx.notify();
+    }
+
+    /// Follows a drag of the sidebar's edge to `x` (window coordinates; the sidebar starts
+    /// at the window's left edge).
+    pub fn resize_sidebar(&mut self, x: Pixels, window: &Window, cx: &mut Context<Self>) {
+        let width = ui::side_panel::clamp_width(x, window);
+        self.settings.sidebar_width = Some(f32::from(width).round() as u32);
+        cx.notify();
+    }
+
+    /// Ends a sidebar drag and saves the width.
+    pub fn end_sidebar_resize(&mut self, cx: &mut Context<Self>) {
+        if self.sidebar_resizing {
+            self.sidebar_resizing = false;
+            self.save_settings();
+            cx.notify();
+        }
     }
 
     pub fn select_device(&mut self, key: DeviceKey, cx: &mut Context<Self>) {
@@ -390,7 +410,7 @@ impl Render for PromitApp {
                 h_flex()
                     .flex_1()
                     .min_h_0()
-                    .child(ui::side_panel::render(self, cx))
+                    .child(ui::side_panel::render(self, window, cx))
                     .child(
                         div()
                             .flex_1()

@@ -84,7 +84,9 @@ pub fn render(
         .children(shape_toggle);
 
     // Width left for the drawing: window minus the sidebar and page padding.
-    let available = window.viewport_size().width - size::SIDE_PANEL_WIDTH - size::PAGE_PADDING * 2.;
+    let available = window.viewport_size().width
+        - super::side_panel::width(app, window)
+        - size::PAGE_PADDING * 2.;
     let unit = unit_for(&layout, available);
     let colors = app.display_colors(d);
     let selection = app

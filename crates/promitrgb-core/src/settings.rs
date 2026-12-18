@@ -37,6 +37,8 @@ pub struct Settings {
     pub launch_server: bool,
     /// ANSI or ISO per keyboard, by device file stem (`DeviceKey::file_stem`).
     pub physical_layouts: BTreeMap<String, PhysicalLayout>,
+    /// The sidebar's width in logical pixels, as the user dragged it. `None`: the default.
+    pub sidebar_width: Option<u32>,
 }
 
 impl Default for Settings {
@@ -50,6 +52,7 @@ impl Default for Settings {
             openrgb_args: Vec::new(),
             launch_server: true,
             physical_layouts: BTreeMap::new(),
+            sidebar_width: None,
         }
     }
 }

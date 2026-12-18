@@ -10,8 +10,17 @@ use gpui_kit::{Hsla, Pixels, hsla, px};
 pub mod size {
     use super::*;
 
-    /// The sidebar: sections and their items, Settings at the bottom.
+    /// The sidebar: sections and their items, Settings at the bottom. Its default width;
+    /// the user can drag it between the limits below.
     pub const SIDE_PANEL_WIDTH: Pixels = px(260.);
+    pub const SIDE_PANEL_MIN_WIDTH: Pixels = px(200.);
+    pub const SIDE_PANEL_MAX_WIDTH: Pixels = px(480.);
+    /// The narrowest the page beside the sidebar gets: the sidebar gives way first when
+    /// the window narrows. With the narrowest sidebar it must fit the minimum window.
+    pub const PAGE_MIN_WIDTH: Pixels = px(740.);
+    /// The grab area on the sidebar's edge, and the line shown while hovering it.
+    pub const SIDE_PANEL_HANDLE: Pixels = px(8.);
+    pub const SIDE_PANEL_HANDLE_LINE: Pixels = px(2.);
     /// How far a section's items are indented under its name (past its icon).
     pub const SIDEBAR_INDENT: Pixels = px(24.);
     pub const STATUS_BAR_HEIGHT: Pixels = px(24.);
