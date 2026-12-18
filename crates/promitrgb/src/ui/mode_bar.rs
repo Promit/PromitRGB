@@ -6,6 +6,7 @@ use gpui_kit::component::slider::Slider;
 use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use orgb_proto::DeviceType;
 use promitrgb_core::device::Device;
 use promitrgb_core::modes::{ModeControls, direction_name};
 
@@ -126,11 +127,35 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
         .child(modes)
         .child(controls)
         .when(!app.per_led_active(), |s| {
-            s.child(
+            s.children(per_led_hint(d).map(|hint| {
                 div()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child("Per-key colours and layers apply in per-key modes (Direct)."),
-            )
+                    .child(hint)
+            }))
         })
+}
+
+/// Where per-LED editing works, named from the device's own modes: "Per-key colours and
+/// layers apply in Direct." (keys on keyboards, LEDs elsewhere). `None` when the device
+/// has no per-LED mode.
+fn per_led_hint(d: &Device) -> Option<String> {
+    let names: Vec<&str> = d
+        .controller
+        .modes
+        .iter()
+        .filter(|m| ModeControls::of(m).per_led)
+        .map(|m| m.name.as_str())
+        .collect();
+    let modes = match names.as_slice() {
+        [] => return None,
+        [one] => format!("{one} mode"),
+        [rest @ .., last] => format!("{} or {last} modes", rest.join(", ")),
+    };
+    let unit = if d.device_type() == DeviceType::Keyboard {
+        "key"
+    } else {
+        "LED"
+    };
+    Some(format!("Per-{unit} colours and layers apply in {modes}."))
 }
