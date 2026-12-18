@@ -171,3 +171,30 @@ fn mock_backend_applies_and_echoes() {
     });
     wait(&|s| !s.errors.is_empty(), &mut store);
 }
+
+#[test]
+fn coalesce_keeps_the_last_value_of_a_device_setting() {
+    let set = |id, key: &str, v: i64| Command::SetDeviceSetting {
+        id,
+        key: key.into(),
+        value: serde_json::Value::from(v),
+    };
+    let out = coalesce(vec![
+        set(1, "dpi", 1650),
+        set(1, "dpi", 1700),
+        set(1, "report_rate", 500),
+        set(1, "dpi", 1750),
+        set(2, "dpi", 800),
+        set(1, "report_rate", 250),
+    ]);
+    assert_eq!(
+        out,
+        vec![
+            set(1, "dpi", 1700),
+            set(1, "report_rate", 500),
+            set(1, "dpi", 1750),
+            set(2, "dpi", 800),
+            set(1, "report_rate", 250),
+        ]
+    );
+}

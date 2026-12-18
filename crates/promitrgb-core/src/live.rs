@@ -516,6 +516,16 @@ impl Worker {
                 log::info!("saving mode {mode_idx} to device {id}'s onboard memory (user request)");
                 client.save_mode(id, mode_idx, &mode)?;
             }
+            Command::SetDeviceSetting { id, key, value } => {
+                let json = crate::device_settings::change_json_value(&key, value);
+                log::info!("device {id}: setting {json}");
+                client.set_device_specific_configuration(id, &json)?;
+                self.refresh_one(client, id);
+            }
+            // The server answers with a controller update, handled as an event.
+            Command::RefreshDeviceSettings { id } => {
+                client.set_device_specific_configuration(id, "{}")?
+            }
         }
         Ok(())
     }

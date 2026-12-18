@@ -19,7 +19,7 @@ pub fn render(
     d: &Device,
     window: &mut Window,
     cx: &mut Context<PromitApp>,
-) -> impl IntoElement {
+) -> AnyElement {
     let theme = cx.theme().clone();
     let c = &d.controller;
     let physical = app.physical_layout(&d.key);
@@ -70,16 +70,13 @@ pub fn render(
                         .truncate()
                         .child(d.name().to_string()),
                 )
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(theme.muted_foreground)
-                        .child(format!(
-                            "{} · {} LEDs · mode: {mode}",
-                            c.vendor,
-                            d.led_count()
-                        )),
-                ),
+                .child(div().text_sm().text_color(theme.muted_foreground).child(
+                    if d.led_count() == 0 {
+                        c.vendor.clone()
+                    } else {
+                        format!("{} · {} LEDs · mode: {mode}", c.vendor, d.led_count())
+                    },
+                )),
         )
         .children(shape_toggle)
         .child(super::pause::button(
@@ -89,6 +86,25 @@ pub fn render(
             super::pause::Look::Labelled,
             cx,
         ));
+
+    let settings = app.shown_settings();
+    if d.led_count() == 0 {
+        // No lights (a mouse kept for its DPI): nothing to draw or colour.
+        return page()
+            .child(header)
+            .when(!settings.is_empty(), |p| {
+                p.child(super::device_settings::render(app, &settings, cx))
+            })
+            .when(settings.is_empty(), |p| {
+                p.child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.muted_foreground)
+                        .child("This device has no lights and no settings PromitRGB can change."),
+                )
+            })
+            .into_any_element();
+    }
 
     // Width left for the drawing: window minus the sidebar and page padding.
     let available = window.viewport_size().width
@@ -270,6 +286,10 @@ pub fn render(
                 )),
         )
         .child(layout_file_actions(&layout, d, physical, cx))
+        .when(!settings.is_empty(), |p| {
+            p.child(super::device_settings::render(app, &settings, cx))
+        })
+        .into_any_element()
 }
 
 /// Export the generated layout as a file to edit, or reload files after editing.

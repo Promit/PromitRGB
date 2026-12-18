@@ -405,6 +405,16 @@ impl Client {
         })
     }
 
+    /// Sends new values for some of a device's device-specific settings, as a JSON
+    /// object of key to value (protocol 6). The server keeps only keys its schema
+    /// lists, applies them, and announces the change with `SIGNALUPDATE`.
+    pub fn set_device_specific_configuration(&self, dev_id: u32, json: &str) -> Result<()> {
+        self.send(&ClientPacket::SetDeviceSpecificConfiguration {
+            dev_id,
+            json: json.to_owned(),
+        })
+    }
+
     /// Writes the mode to the device's onboard memory. Only call this on an explicit
     /// user action: it wears the device's flash.
     pub fn save_mode(&self, dev_id: u32, mode_idx: u32, mode: &Mode) -> Result<()> {

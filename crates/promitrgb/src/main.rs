@@ -12,6 +12,7 @@
 
 mod app;
 mod assets;
+mod device_settings;
 mod drag_select;
 mod editing;
 mod layout_files;

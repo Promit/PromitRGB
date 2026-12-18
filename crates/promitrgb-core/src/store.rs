@@ -45,11 +45,19 @@ impl DeviceStore {
                 true
             }
             BackendEvent::DeviceChanged(d) => {
+                // The settings refresh sends the same description every few seconds
+                // while a device page is open; only a real change needs a redraw.
                 match self.devices.iter_mut().find(|x| x.id == d.id) {
-                    Some(slot) => *slot = d,
-                    None => self.devices.push(d),
+                    Some(slot) if *slot == d => false,
+                    Some(slot) => {
+                        *slot = d;
+                        true
+                    }
+                    None => {
+                        self.devices.push(d);
+                        true
+                    }
                 }
-                true
             }
             BackendEvent::Colors { id, colors } => match self.device_mut(id) {
                 Some(d) if d.controller.colors != colors => {

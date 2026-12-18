@@ -83,6 +83,9 @@ pub const KEY_CONTEXT: &str = "PromitRGB";
 
 /// How often backend events are picked up.
 const POLL_INTERVAL: Duration = Duration::from_millis(16);
+/// How often the shown device's own settings (DPI, polling rate) are read again, while
+/// the window is active. Its buttons can change them without telling anyone.
+const DEVICE_SETTINGS_INTERVAL: Duration = Duration::from_secs(2);
 
 pub struct PromitApp {
     pub settings: Settings,
@@ -123,6 +126,10 @@ pub struct PromitApp {
     pub renaming: Option<crate::presets::Renaming>,
     pub rename_input: Entity<InputState>,
     _rename: Subscription,
+    /// A device setting whose number is being typed, and the field for it.
+    pub setting_edit: Option<crate::device_settings::SettingEdit>,
+    pub setting_input: Entity<InputState>,
+    _setting_input: Subscription,
     /// The keyboard's geometry last frame, and a drag selection in progress.
     pub board: crate::drag_select::BoardGeometry,
     pub drag: Option<crate::drag_select::Drag>,
@@ -177,6 +184,22 @@ impl PromitApp {
                 }
             }
         });
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(DEVICE_SETTINGS_INTERVAL)
+                    .await;
+                let alive = this.update_in(cx, |app, window, _| {
+                    if window.is_window_active() {
+                        app.refresh_device_settings();
+                    }
+                });
+                if alive.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
         let appearance = cx.observe_window_appearance(window, |app, window, cx| {
             if app.settings.theme == ThemeChoice::System {
                 crate::theme::apply(&app.settings, Some(window), cx);
@@ -213,6 +236,12 @@ impl PromitApp {
         let rename_sub = cx.subscribe(&rename_input, |app, _, ev: &InputEvent, cx| match ev {
             InputEvent::PressEnter { .. } | InputEvent::Blur => app.commit_rename(cx),
             _ => {}
+        });
+        let setting_input = cx.new(|cx| InputState::new(window, cx));
+        let setting_input_sub = cx.subscribe(&setting_input, |app, _, ev: &InputEvent, cx| {
+            if matches!(ev, InputEvent::PressEnter { .. } | InputEvent::Blur) {
+                app.commit_device_setting(cx);
+            }
         });
         let address_input = cx.new(|cx| {
             InputState::new(window, cx)
@@ -263,6 +292,9 @@ impl PromitApp {
             renaming: None,
             rename_input,
             _rename: rename_sub,
+            setting_edit: None,
+            setting_input,
+            _setting_input: setting_input_sub,
             board: Default::default(),
             layout_files: promitrgb_core::layout_file::LayoutFiles::load(
                 &promitrgb_core::layout_file::LayoutFiles::dir(
@@ -334,6 +366,20 @@ impl PromitApp {
                     .map(|d| d.key.clone());
             }
             cx.notify();
+        }
+    }
+
+    /// Asks for the shown device's settings again, if it has any. Only while its page is
+    /// on screen, so nothing is read from devices nobody is looking at.
+    fn refresh_device_settings(&self) {
+        if self.section != Section::Devices {
+            return;
+        }
+        let Some(d) = self.selected.as_ref().and_then(|k| self.store.by_key(k)) else {
+            return;
+        };
+        if !promitrgb_core::device_settings::parse(&d.controller.configuration).is_empty() {
+            self.send(Command::RefreshDeviceSettings { id: d.id });
         }
     }
 

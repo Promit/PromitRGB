@@ -33,6 +33,17 @@ pub enum Command {
     },
     /// Write a mode to the device's onboard memory. Explicit user action only.
     SaveMode { id: u32, mode_idx: u32, mode: Mode },
+    /// Change one of the device's own settings (DPI, polling rate), by its key in the
+    /// device-specific configuration. See [`crate::device_settings`].
+    SetDeviceSetting {
+        id: u32,
+        key: String,
+        value: serde_json::Value,
+    },
+    /// Ask the server to read the device's settings again, in case its own buttons
+    /// changed them. PromitRGB's OpenRGB build rereads on any settings request, so this
+    /// sends an empty one; the answer comes back as a device update.
+    RefreshDeviceSettings { id: u32 },
     /// Ask the server to let go of a device so other software can control it. Answered
     /// with [`BackendEvent::Paused`].
     Pause(DeviceKey),
@@ -189,6 +200,15 @@ pub fn coalesce(cmds: Vec<Command>) -> Vec<Command> {
                 continue;
             }
         }
+        if let Command::SetDeviceSetting { id, key, .. } = &cmd {
+            // Same for a setting clicked through quickly: only the last value matters.
+            if let Some(pos) = out.iter().rposition(|c| command_device(c) == Some(*id))
+                && matches!(&out[pos], Command::SetDeviceSetting { key: k, .. } if k == key)
+            {
+                out[pos] = cmd;
+                continue;
+            }
+        }
         out.push(cmd);
     }
     out
@@ -200,7 +220,9 @@ fn command_device(c: &Command) -> Option<u32> {
         | Command::SetCustomMode { id }
         | Command::SetMode { id, .. }
         | Command::SetZoneMode { id, .. }
-        | Command::SaveMode { id, .. } => Some(*id),
+        | Command::SaveMode { id, .. }
+        | Command::SetDeviceSetting { id, .. }
+        | Command::RefreshDeviceSettings { id } => Some(*id),
         Command::Refresh | Command::Shutdown | Command::Pause(_) | Command::Resume(_) => None,
     }
 }
@@ -332,8 +354,8 @@ fn apply_to_devices(devices: &mut [Device], cmd: &Command, tx: &Sender<BackendEv
     let find = |devices: &mut [Device], id: u32| devices.iter_mut().position(|d| d.id == id);
     match cmd {
         Command::Shutdown => return false,
-        // Handled by `Mock::apply`.
-        Command::Pause(_) | Command::Resume(_) => {}
+        // Handled by `Mock::apply`; the mock's settings only change when set.
+        Command::Pause(_) | Command::Resume(_) | Command::RefreshDeviceSettings { .. } => {}
         Command::Refresh => {
             let _ = tx.send(BackendEvent::Devices(devices.to_vec()));
         }
@@ -388,6 +410,13 @@ fn apply_to_devices(devices: &mut [Device], cmd: &Command, tx: &Sender<BackendEv
                     }
                     z.active_mode = *mode_idx;
                 }
+                let _ = tx.send(BackendEvent::DeviceChanged(devices[i].clone()));
+            }
+        }
+        Command::SetDeviceSetting { id, key, value } => {
+            if let Some(i) = find(devices, *id) {
+                let c = &mut devices[i].controller;
+                c.configuration = crate::device_settings::with_value(&c.configuration, key, value);
                 let _ = tx.send(BackendEvent::DeviceChanged(devices[i].clone()));
             }
         }
