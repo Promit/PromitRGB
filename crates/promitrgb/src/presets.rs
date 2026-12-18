@@ -8,6 +8,7 @@ use promitrgb_core::backend::Command;
 use promitrgb_core::device::DeviceKey;
 use promitrgb_core::edit::DeviceEditor;
 use promitrgb_core::modes::ModeControls;
+use promitrgb_core::preset_file::{PresetFile, SourceDevice};
 use promitrgb_core::presets::{ModeSnapshot, Preset};
 use promitrgb_core::settings::config_dir;
 
@@ -312,4 +313,141 @@ fn resolved_is_none_and_not_direct(app: &PromitApp, key: &DeviceKey) -> bool {
         return false;
     };
     !d.is_in_direct_mode() && !app.direct_requested.contains(&d.id)
+}
+
+// ---- exporting and importing one preset as a file ----
+
+/// Where the file dialogs open: Documents if there is one, else the home folder.
+fn dialog_dir() -> std::path::PathBuf {
+    let home = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(config_dir);
+    let docs = home.join("Documents");
+    if docs.is_dir() { docs } else { home }
+}
+
+/// A file name for a preset: characters Windows doesn't allow become `_`.
+fn file_name_for(preset: &str) -> String {
+    let stem: String = preset
+        .chars()
+        .map(|c| match c {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
+            c if c.is_control() => '_',
+            c => c,
+        })
+        .collect();
+    let stem = stem.trim().trim_end_matches('.');
+    format!(
+        "{}.promitrgb-preset.json",
+        if stem.is_empty() { "Preset" } else { stem }
+    )
+}
+
+impl PromitApp {
+    /// Asks where to save, then writes the current lighting as a preset file, named
+    /// after the active preset.
+    pub fn export_preset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(key) = self.selected.clone() else {
+            return;
+        };
+        let Some(d) = self.store.by_key(&key) else {
+            return;
+        };
+        let source = SourceDevice {
+            vendor: key.vendor.clone(),
+            name: key.name.clone(),
+            led_count: d.led_count(),
+        };
+        let Some(mut state) = self.working_state(&key) else {
+            return;
+        };
+        let f = self.device_file(&key);
+        state.name = f.lighting.active.clone().unwrap_or_else(|| "Preset".into());
+        // The editor's groups already carry their keys, so the file is complete.
+        let file = PresetFile::new(source, state);
+        let answer = cx.prompt_for_new_path(&dialog_dir(), Some(&file_name_for(&file.preset.name)));
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(path))) = answer.await else {
+                return;
+            };
+            let result = file.save(&path);
+            this.update(cx, |app, cx| match result {
+                Ok(()) => log::info!("exported preset to {}", path.display()),
+                Err(e) => {
+                    app.store
+                        .errors
+                        .push(format!("Couldn't export the preset: {e}"));
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Asks for a preset file, adds it to the shown device's presets and switches to it
+    /// (undoable).
+    pub fn import_preset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(key) = self.selected.clone() else {
+            return;
+        };
+        let answer = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Import".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = answer.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            let loaded = PresetFile::load(&path);
+            this.update_in(cx, |app, window, cx| {
+                app.finish_import(&key, loaded, window, cx)
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn finish_import(
+        &mut self,
+        key: &DeviceKey,
+        loaded: Result<PresetFile, promitrgb_core::preset_file::PresetFileError>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(count) = self.store.by_key(key).map(|d| d.led_count()) else {
+            return;
+        };
+        let file = match loaded.and_then(|f| f.check_fits(count).map(|()| f)) {
+            Ok(f) => f,
+            Err(e) => {
+                self.store
+                    .errors
+                    .push(format!("Couldn't import the preset: {e}"));
+                cx.notify();
+                return;
+            }
+        };
+        if file.device.name != key.name || file.device.led_count != count {
+            self.store.errors.push(format!(
+                "Imported a preset made for {}: keys may not line up",
+                file.device.name
+            ));
+        }
+        // Keep edits to groups made since the last change before adding new ones.
+        self.note_working_state();
+        let name = self.device_file(key).lighting.import_preset(file.preset);
+        self.unsaved_files.insert(key.clone());
+        if self.selected.as_ref() == Some(key) {
+            self.switch_preset(&name, window, cx);
+        }
+        self.flush_device_files(true);
+        cx.notify();
+    }
 }

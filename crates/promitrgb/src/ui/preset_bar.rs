@@ -1,5 +1,6 @@
 //! The shown device's presets: one button per preset (click to switch, double-click to
-//! rename), Save into the active preset, New from the current lighting, and Delete.
+//! rename), Save into the active preset, New from the current lighting, Export and
+//! Import a preset file, and Delete.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
@@ -105,4 +106,23 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
                     .on_click(cx.listener(move |app, _, _, cx| app.delete_preset(&name, cx))),
             )
         })
+        .child(div().w(px(8.)))
+        .child(
+            Button::new("preset-export")
+                .icon(IconName::ArrowUp)
+                .label("Export…")
+                .small()
+                .ghost()
+                .tooltip("Save the current lighting to a file, to share or keep")
+                .on_click(cx.listener(|app, _, window, cx| app.export_preset(window, cx))),
+        )
+        .child(
+            Button::new("preset-import")
+                .icon(IconName::ArrowDown)
+                .label("Import…")
+                .small()
+                .ghost()
+                .tooltip("Add a preset from a file and switch to it (Ctrl+Z goes back)")
+                .on_click(cx.listener(|app, _, window, cx| app.import_preset(window, cx))),
+        )
 }
