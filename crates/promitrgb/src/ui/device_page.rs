@@ -171,10 +171,43 @@ pub fn render(
         .map(|d| d.local_bounds(&app.board));
     let selection_color = DeviceColors::from_theme(&theme).selection;
     let brush_dot = app.brush_dot(cx);
+    // A mode whose colours the device picks: say so over the (unlit) keys. No handlers,
+    // so clicks pass through to the board.
+    let effect_label = app.device_effect(d).map(|name| {
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                h_flex()
+                    .gap_1()
+                    .px_3()
+                    .py_1p5()
+                    .rounded(theme.radius)
+                    .bg(theme.popover)
+                    .border_1()
+                    .border_color(theme.border)
+                    .shadow_md()
+                    .text_sm()
+                    .text_color(theme.muted_foreground)
+                    .child("Running on the device:")
+                    .child(
+                        div()
+                            .text_color(theme.popover_foreground)
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(name),
+                    ),
+            )
+    });
     let board = div()
         .id("keyboard-board")
         .relative()
         .child(board)
+        .children(effect_label)
         .child(
             canvas(
                 move |bounds, _, _| origin.set(bounds.origin),

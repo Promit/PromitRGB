@@ -32,23 +32,32 @@ impl PromitApp {
         self.selected.as_ref().and_then(|k| self.store.by_key(k))
     }
 
-    /// The colours to draw for a device: the edited ones while editing, else the device's.
-    /// What the keyboard view shows: the edited colours in per-key modes; in a mode with
-    /// its own colour (Static, Breathing) that colour on every key, as an approximation of
-    /// the effect; otherwise what OpenRGB reports.
+    /// The active mode's name when the device picks the colours itself (see
+    /// [`promitrgb_core::modes::device_picks_colors`]): the keys are drawn unlit and
+    /// labelled instead.
+    pub fn device_effect(&self, d: &Device) -> Option<String> {
+        let c = &d.controller;
+        let m = usize::try_from(c.active_mode)
+            .ok()
+            .and_then(|i| c.modes.get(i))?;
+        promitrgb_core::modes::device_picks_colors(m).then(|| m.name.clone())
+    }
+
+    /// The colours to draw for a device. What the keyboard view shows: the edited colours
+    /// in per-key modes; in a mode with its own colour (Static, Breathing) that colour on
+    /// every key, as an approximation of the effect; none (keys drawn unlit) when the
+    /// device picks the colours itself (see [`Self::device_effect`]).
     pub fn display_colors(&self, d: &Device) -> Vec<Color> {
         let c = &d.controller;
         if let Some(m) = usize::try_from(c.active_mode)
             .ok()
             .and_then(|i| c.modes.get(i))
+            && !promitrgb_core::modes::ModeControls::of(m).per_led
         {
-            let ctl = promitrgb_core::modes::ModeControls::of(m);
-            if !ctl.per_led {
-                return match (ctl.mode_colors, m.colors.first()) {
-                    (Some(_), Some(&first)) => vec![first; d.led_count()],
-                    _ => d.colors().to_vec(),
-                };
-            }
+            return match (self.device_effect(d), m.colors.first()) {
+                (None, Some(&first)) => vec![first; d.led_count()],
+                _ => Vec::new(),
+            };
         }
         match self.editors.get(&d.key) {
             Some(e) if e.colors().len() == d.led_count() => e.colors(),

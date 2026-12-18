@@ -130,7 +130,7 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
                 div()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child("Per-key colours and layers apply in per-key modes (Direct). The keyboard shows what OpenRGB reports."),
+                    .child("Per-key colours and layers apply in per-key modes (Direct)."),
             )
         })
 }

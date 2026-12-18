@@ -58,6 +58,17 @@ impl ModeControls {
     }
 }
 
+/// Whether the device picks the mode's colours itself: not per-LED, and its colour
+/// setting is "none" or "random" (cycles, waves, onboard effects and so on). Neither the
+/// device nor OpenRGB reports those colours. Decided from the colour setting alone, never
+/// the mode's name, so it holds for any device.
+pub fn device_picks_colors(mode: &Mode) -> bool {
+    if ModeControls::of(mode).per_led {
+        return false;
+    }
+    !(mode.color_mode == ColorMode::ModeSpecific && !mode.colors.is_empty())
+}
+
 /// A value in `min..=max` as 0..1, where 1 is always "fastest"/"brightest" even when
 /// `min > max`.
 pub fn to_fraction(value: u32, (min, max): (u32, u32)) -> f32 {
@@ -82,5 +93,35 @@ pub fn direction_name(d: Direction) -> &'static str {
         Direction::Horizontal => "Horizontal",
         Direction::Vertical => "Vertical",
         Direction::Other(_) => "Other",
+    }
+}
+
+#[cfg(test)]
+mod device_colors_tests {
+    use super::device_picks_colors;
+    use crate::backend::MockBackend;
+
+    #[test]
+    fn g815_effects_whose_colours_the_device_picks() {
+        let fixture = include_str!("../../../fixtures/g815.controllers.json");
+        let g815 = MockBackend::parse_devices(fixture).unwrap().remove(0).1;
+        let picked: Vec<&str> = g815
+            .modes
+            .iter()
+            .filter(|m| device_picks_colors(m))
+            .map(|m| m.name.as_str())
+            .collect();
+        let shown: Vec<&str> = g815
+            .modes
+            .iter()
+            .filter(|m| !device_picks_colors(m))
+            .map(|m| m.name.as_str())
+            .collect();
+        for name in ["Direct", "Static", "Breathing"] {
+            assert!(shown.contains(&name), "{name} in {picked:?}");
+        }
+        for name in ["Cycle", "Off"] {
+            assert!(picked.contains(&name), "{name} in {shown:?}");
+        }
     }
 }
