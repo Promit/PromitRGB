@@ -81,7 +81,10 @@ function Find-Qt {
   throw "Qt for MSVC not found (looked in: $($candidates -join ', ')). Pass -QtDir."
 }
 
-$vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+# Visual Studio's locator (Windows only: there's no ProgramFiles(x86) elsewhere).
+$vswhere = if ($OnWindows) {
+  Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+}
 
 function Find-VcVars {
   if (-not (Test-Path $vswhere)) { throw "Visual Studio not found (no vswhere.exe)" }
