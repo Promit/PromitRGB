@@ -1,0 +1,274 @@
+[
+  [
+    0,
+    {
+      "device_type": "Gpu",
+      "name": "EVGA GeForce RTX 3080 FTW3 Ultra",
+      "vendor": "EVGA",
+      "description": "EVGA Ampere RGB GPU Device",
+      "version": "1.01.15",
+      "serial": "",
+      "location": "I2C: Nvidia NvAPI I2C on GPU 0, address 0x2D",
+      "active_mode": 5,
+      "modes": [
+        {
+          "name": "Off",
+          "flags": "MANUAL_SAVE",
+          "speed_min": 0,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 0,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Direct",
+          "flags": "HAS_BRIGHTNESS | HAS_PER_LED_COLOR | MANUAL_SAVE",
+          "speed_min": 0,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 255,
+          "colors_min": 1,
+          "colors_max": 1,
+          "speed": 0,
+          "brightness": 255,
+          "direction": "Left",
+          "color_mode": "PerLed",
+          "colors": []
+        },
+        {
+          "name": "Breathing",
+          "flags": "HAS_SPEED | HAS_BRIGHTNESS | HAS_MODE_SPECIFIC_COLOR | MANUAL_SAVE",
+          "speed_min": 20000,
+          "speed_max": 1000,
+          "brightness_min": 0,
+          "brightness_max": 255,
+          "colors_min": 1,
+          "colors_max": 2,
+          "speed": 5000,
+          "brightness": 255,
+          "direction": "Left",
+          "color_mode": "ModeSpecific",
+          "colors": [
+            {
+              "r": 0,
+              "g": 0,
+              "b": 0
+            }
+          ]
+        },
+        {
+          "name": "Spectrum Cycle",
+          "flags": "HAS_SPEED | HAS_BRIGHTNESS | MANUAL_SAVE",
+          "speed_min": 20000,
+          "speed_max": 1000,
+          "brightness_min": 0,
+          "brightness_max": 255,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 5000,
+          "brightness": 255,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Color Cycle",
+          "flags": "HAS_SPEED | HAS_BRIGHTNESS | HAS_MODE_SPECIFIC_COLOR | MANUAL_SAVE",
+          "speed_min": 20000,
+          "speed_max": 1000,
+          "brightness_min": 0,
+          "brightness_max": 255,
+          "colors_min": 2,
+          "colors_max": 7,
+          "speed": 5000,
+          "brightness": 255,
+          "direction": "Left",
+          "color_mode": "ModeSpecific",
+          "colors": [
+            {
+              "r": 0,
+              "g": 0,
+              "b": 0
+            },
+            {
+              "r": 0,
+              "g": 0,
+              "b": 0
+            }
+          ]
+        },
+        {
+          "name": "Rainbow Wave",
+          "flags": "HAS_SPEED | HAS_BRIGHTNESS | MANUAL_SAVE",
+          "speed_min": 20000,
+          "speed_max": 1000,
+          "brightness_min": 0,
+          "brightness_max": 255,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 2500,
+          "brightness": 255,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Wave",
+          "flags": "HAS_SPEED | HAS_BRIGHTNESS | HAS_PER_LED_COLOR | MANUAL_SAVE",
+          "speed_min": 328,
+          "speed_max": 10,
+          "brightness_min": 0,
+          "brightness_max": 255,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 40,
+          "brightness": 255,
+          "direction": "Left",
+          "color_mode": "PerLed",
+          "colors": []
+        },
+        {
+          "name": "Star",
+          "flags": "HAS_SPEED | HAS_BRIGHTNESS | HAS_RANDOM_COLOR | MANUAL_SAVE",
+          "speed_min": 10000,
+          "speed_max": 500,
+          "brightness_min": 0,
+          "brightness_max": 255,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 2000,
+          "brightness": 255,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Color Stack",
+          "flags": "HAS_SPEED | HAS_DIRECTION_LR | HAS_BRIGHTNESS | HAS_MODE_SPECIFIC_COLOR | MANUAL_SAVE",
+          "speed_min": 328,
+          "speed_max": 10,
+          "brightness_min": 0,
+          "brightness_max": 255,
+          "colors_min": 2,
+          "colors_max": 7,
+          "speed": 40,
+          "brightness": 255,
+          "direction": "Left",
+          "color_mode": "ModeSpecific",
+          "colors": [
+            {
+              "r": 0,
+              "g": 0,
+              "b": 0
+            },
+            {
+              "r": 0,
+              "g": 0,
+              "b": 0
+            }
+          ]
+        }
+      ],
+      "zones": [
+        {
+          "name": "Front Logo",
+          "kind": "Single",
+          "leds_min": 1,
+          "leds_max": 1,
+          "leds_count": 1,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "End plate Logo",
+          "kind": "Single",
+          "leds_min": 1,
+          "leds_max": 1,
+          "leds_count": 1,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "Back Logo",
+          "kind": "Single",
+          "leds_min": 1,
+          "leds_max": 1,
+          "leds_count": 1,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "Addressable Header",
+          "kind": "Single",
+          "leds_min": 1,
+          "leds_max": 1,
+          "leds_count": 1,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        }
+      ],
+      "leds": [
+        {
+          "name": "Front Logo"
+        },
+        {
+          "name": "End plate Logo"
+        },
+        {
+          "name": "Back Logo"
+        },
+        {
+          "name": "Addressable Header"
+        }
+      ],
+      "colors": [
+        {
+          "r": 46,
+          "g": 49,
+          "b": 53
+        },
+        {
+          "r": 46,
+          "g": 49,
+          "b": 53
+        },
+        {
+          "r": 46,
+          "g": 49,
+          "b": 53
+        },
+        {
+          "r": 46,
+          "g": 49,
+          "b": 53
+        }
+      ],
+      "led_display_names": [],
+      "flags": "LOCAL",
+      "display_name": "",
+      "configuration": ""
+    }
+  ]
+]

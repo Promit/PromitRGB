@@ -10,7 +10,7 @@
 //! 2. [`MatrixGrid`]: any zone with a matrix map, one cell per matrix position. A device
 //!    with several zones gets one captioned [`Block`] per zone, which the view shows one
 //!    at a time ([`DeviceLayout::block_only`], named by [`DeviceLayout::block_names`]).
-//! 3. [`LedStrip`]: everything else, one row per zone.
+//! 3. [`LedStrip`]: everything else, a wrapped strip per zone.
 //!
 //! Later, user layout files (an image plus key rectangles) become another source ahead of
 //! these; the views only ever see a `DeviceLayout`.
@@ -645,7 +645,16 @@ fn strip(out: &mut DeviceLayout, device: &Device, start: usize, count: usize, y:
     }
 }
 
-/// Each zone as a row of LEDs.
+/// LEDs in a row before a strip wraps onto the next.
+pub const STRIP_WRAP: usize = 20;
+/// Width of a light drawn with its name (a zone of one LED).
+const NAMED_LIGHT_WIDTH: f32 = 3.;
+const NAMED_LIGHT_GAP: f32 = 0.25;
+
+/// Everything without a matrix map. Each zone is a strip wrapped at [`STRIP_WRAP`] LEDs,
+/// captioned with its name when there are several (so the page shows one zone at a
+/// time); zones with no LEDs are left out. A device whose zones are all single lights (a
+/// graphics card's logos) is one row of lights, each named.
 #[derive(Debug, Clone, Copy)]
 pub struct LedStrip;
 
@@ -654,18 +663,82 @@ impl LayoutSource for LedStrip {
         let c = &device.controller;
         let starts = c.zone_start_indices();
         let mut out = DeviceLayout::default();
-        for (zi, z) in c.zones.iter().enumerate() {
-            strip(
+        if c.zones.is_empty() {
+            wrapped_strip(&mut out, device, 0, c.leds.len(), 0.);
+            return Some(out.finish("LED strip"));
+        }
+        let zones: Vec<usize> = (0..c.zones.len())
+            .filter(|&zi| c.zones[zi].leds_count > 0)
+            .collect();
+        if zones.iter().all(|&zi| c.zones[zi].leds_count == 1) {
+            let mut x = 0.;
+            for &zi in &zones {
+                let led = starts[zi];
+                if led < c.leds.len() {
+                    out.keys.push(KeyRect {
+                        led,
+                        label: c.zones[zi].name.clone(),
+                        x,
+                        y: 0.,
+                        w: NAMED_LIGHT_WIDTH,
+                        h: 1.,
+                    });
+                    x += NAMED_LIGHT_WIDTH + NAMED_LIGHT_GAP;
+                }
+            }
+            return Some(out.finish("LED strip"));
+        }
+        let captioned = zones.len() > 1;
+        let caption = if captioned { CAPTION_HEIGHT } else { 0. };
+        let mut y0 = 0.;
+        for &zi in &zones {
+            let z = &c.zones[zi];
+            let first = out.keys.len();
+            let (w, h) = wrapped_strip(
                 &mut out,
                 device,
                 starts[zi],
                 z.leds_count as usize,
-                zi as f32 * 1.5,
+                y0 + caption,
             );
-        }
-        if c.zones.is_empty() {
-            strip(&mut out, device, 0, c.leds.len(), 0.);
+            if captioned {
+                out.blocks.push(Block {
+                    caption: z.name.clone(),
+                    keys: first..out.keys.len(),
+                    x: 0.,
+                    y: y0,
+                    w,
+                    h: h + caption,
+                });
+            }
+            y0 += h + caption + BLOCK_GAP_Y;
         }
         Some(out.finish("LED strip"))
     }
+}
+
+/// `count` LEDs from `start` in rows of [`STRIP_WRAP`], from `y`. Returns the size used.
+fn wrapped_strip(
+    out: &mut DeviceLayout,
+    device: &Device,
+    start: usize,
+    count: usize,
+    y: f32,
+) -> (f32, f32) {
+    let leds = &device.controller.leds;
+    let count = count.min(leds.len().saturating_sub(start));
+    for k in 0..count {
+        out.keys.push(KeyRect {
+            led: start + k,
+            label: String::new(),
+            x: (k % STRIP_WRAP) as f32,
+            y: y + (k / STRIP_WRAP) as f32,
+            w: 1.,
+            h: 1.,
+        });
+    }
+    (
+        count.min(STRIP_WRAP) as f32,
+        count.div_ceil(STRIP_WRAP) as f32,
+    )
 }

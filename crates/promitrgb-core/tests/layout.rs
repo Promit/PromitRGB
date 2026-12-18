@@ -249,3 +249,57 @@ fn g815_key_groups() {
     // Not a keyboard: no groups.
     assert!(key_groups(&hub(), PhysicalLayout::Ansi).is_empty());
 }
+
+fn fixture_device(json: &str) -> Device {
+    let c: Controller = MockBackend::parse_devices(json).unwrap().remove(0).1;
+    Device::new(0, c)
+}
+
+#[test]
+fn motherboard_zones_are_captioned_wrapped_strips() {
+    let d = fixture_device(include_str!(
+        "../../../fixtures/asrock-x670e.controllers.json"
+    ));
+    let l = layout_for(&d, PhysicalLayout::Ansi);
+    assert_eq!(l.source, "LED strip");
+    assert_eq!(l.keys.len(), d.controller.leds.len());
+    // One block per zone, named as OpenRGB names them, so the page can tab through them.
+    let captions: Vec<&str> = l.blocks.iter().map(|b| b.caption.as_str()).collect();
+    assert_eq!(
+        captions,
+        [
+            "RGB LED 1 Header",
+            "Addressable Header 1",
+            "Addressable Header 2",
+            "PCH",
+            "PCB",
+            "Addressable Header 3/Audio"
+        ]
+    );
+    // An 80-LED header wraps to rows of 20.
+    let header = &l.blocks[1];
+    assert_eq!(header.keys.len(), 80);
+    assert_eq!(header.w, 20.);
+    assert!((header.h - (4. + CAPTION_HEIGHT)).abs() < 1e-4);
+    assert!(l.width <= 20.);
+}
+
+#[test]
+fn single_light_zones_are_one_named_row() {
+    let d = fixture_device(include_str!(
+        "../../../fixtures/evga-ampere-gpu.controllers.json"
+    ));
+    let l = layout_for(&d, PhysicalLayout::Ansi);
+    assert!(l.blocks.is_empty());
+    let labels: Vec<&str> = l.keys.iter().map(|k| k.label.as_str()).collect();
+    assert_eq!(
+        labels,
+        [
+            "Front Logo",
+            "End plate Logo",
+            "Back Logo",
+            "Addressable Header"
+        ]
+    );
+    assert!(l.keys.iter().all(|k| k.y == 0.));
+}

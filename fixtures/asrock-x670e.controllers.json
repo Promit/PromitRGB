@@ -1,0 +1,2441 @@
+[
+  [
+    0,
+    {
+      "device_type": "Motherboard",
+      "name": "ASRock X670E Steel Legend",
+      "vendor": "ASRock",
+      "description": "ASRock Polychrome USB Device",
+      "version": "",
+      "serial": "",
+      "location": "HID: \\\\?\\HID#VID_26CE&PID_01A2#7&113d5874&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+      "active_mode": 15,
+      "modes": [
+        {
+          "name": "Off",
+          "flags": "",
+          "speed_min": 0,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 0,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Static",
+          "flags": "HAS_PER_LED_COLOR",
+          "speed_min": 0,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 0,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "PerLed",
+          "colors": []
+        },
+        {
+          "name": "Breathing",
+          "flags": "HAS_SPEED | HAS_PER_LED_COLOR",
+          "speed_min": 255,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 224,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "PerLed",
+          "colors": []
+        },
+        {
+          "name": "Strobe",
+          "flags": "HAS_SPEED | HAS_PER_LED_COLOR",
+          "speed_min": 255,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 224,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "PerLed",
+          "colors": []
+        },
+        {
+          "name": "Spectrum Cycle",
+          "flags": "HAS_SPEED",
+          "speed_min": 255,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 224,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Random",
+          "flags": "HAS_SPEED",
+          "speed_min": 255,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 224,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Music",
+          "flags": "HAS_BRIGHTNESS",
+          "speed_min": 255,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 224,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Wave",
+          "flags": "HAS_SPEED",
+          "speed_min": 255,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 224,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Spring",
+          "flags": "HAS_SPEED",
+          "speed_min": 255,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 224,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Stack",
+          "flags": "HAS_SPEED",
+          "speed_min": 255,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 224,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Cram",
+          "flags": "HAS_SPEED",
+          "speed_min": 255,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 224,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Scan",
+          "flags": "HAS_SPEED",
+          "speed_min": 255,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 224,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Neon",
+          "flags": "",
+          "speed_min": 0,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 0,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Water",
+          "flags": "HAS_SPEED",
+          "speed_min": 255,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 224,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Rainbow",
+          "flags": "HAS_SPEED",
+          "speed_min": 255,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 224,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Direct",
+          "flags": "HAS_PER_LED_COLOR",
+          "speed_min": 0,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 0,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "PerLed",
+          "colors": []
+        }
+      ],
+      "zones": [
+        {
+          "name": "RGB LED 1 Header",
+          "kind": "Linear",
+          "leds_min": 1,
+          "leds_max": 1,
+          "leds_count": 1,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "Addressable Header 1",
+          "kind": "Linear",
+          "leds_min": 0,
+          "leds_max": 100,
+          "leds_count": 80,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "MANUALLY_CONFIGURABLE_SIZE | MANUALLY_CONFIGURABLE_NAME | MANUALLY_CONFIGURABLE_TYPE | MANUALLY_CONFIGURABLE_MATRIX_MAP | MANUALLY_CONFIGURABLE_SEGMENTS",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "Addressable Header 2",
+          "kind": "Linear",
+          "leds_min": 0,
+          "leds_max": 100,
+          "leds_count": 80,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "MANUALLY_CONFIGURABLE_SIZE | MANUALLY_CONFIGURABLE_NAME | MANUALLY_CONFIGURABLE_TYPE | MANUALLY_CONFIGURABLE_MATRIX_MAP | MANUALLY_CONFIGURABLE_SEGMENTS",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "PCH",
+          "kind": "Linear",
+          "leds_min": 6,
+          "leds_max": 6,
+          "leds_count": 6,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "PCB",
+          "kind": "Linear",
+          "leds_min": 15,
+          "leds_max": 15,
+          "leds_count": 15,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "Addressable Header 3/Audio",
+          "kind": "Linear",
+          "leds_min": 0,
+          "leds_max": 100,
+          "leds_count": 80,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "MANUALLY_CONFIGURABLE_SIZE | MANUALLY_CONFIGURABLE_NAME | MANUALLY_CONFIGURABLE_TYPE | MANUALLY_CONFIGURABLE_MATRIX_MAP | MANUALLY_CONFIGURABLE_SEGMENTS",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        }
+      ],
+      "leds": [
+        {
+          "name": "RGB LED 1 Header, LED 1"
+        },
+        {
+          "name": "Addressable Header 1, LED 1"
+        },
+        {
+          "name": "Addressable Header 1, LED 2"
+        },
+        {
+          "name": "Addressable Header 1, LED 3"
+        },
+        {
+          "name": "Addressable Header 1, LED 4"
+        },
+        {
+          "name": "Addressable Header 1, LED 5"
+        },
+        {
+          "name": "Addressable Header 1, LED 6"
+        },
+        {
+          "name": "Addressable Header 1, LED 7"
+        },
+        {
+          "name": "Addressable Header 1, LED 8"
+        },
+        {
+          "name": "Addressable Header 1, LED 9"
+        },
+        {
+          "name": "Addressable Header 1, LED 10"
+        },
+        {
+          "name": "Addressable Header 1, LED 11"
+        },
+        {
+          "name": "Addressable Header 1, LED 12"
+        },
+        {
+          "name": "Addressable Header 1, LED 13"
+        },
+        {
+          "name": "Addressable Header 1, LED 14"
+        },
+        {
+          "name": "Addressable Header 1, LED 15"
+        },
+        {
+          "name": "Addressable Header 1, LED 16"
+        },
+        {
+          "name": "Addressable Header 1, LED 17"
+        },
+        {
+          "name": "Addressable Header 1, LED 18"
+        },
+        {
+          "name": "Addressable Header 1, LED 19"
+        },
+        {
+          "name": "Addressable Header 1, LED 20"
+        },
+        {
+          "name": "Addressable Header 1, LED 21"
+        },
+        {
+          "name": "Addressable Header 1, LED 22"
+        },
+        {
+          "name": "Addressable Header 1, LED 23"
+        },
+        {
+          "name": "Addressable Header 1, LED 24"
+        },
+        {
+          "name": "Addressable Header 1, LED 25"
+        },
+        {
+          "name": "Addressable Header 1, LED 26"
+        },
+        {
+          "name": "Addressable Header 1, LED 27"
+        },
+        {
+          "name": "Addressable Header 1, LED 28"
+        },
+        {
+          "name": "Addressable Header 1, LED 29"
+        },
+        {
+          "name": "Addressable Header 1, LED 30"
+        },
+        {
+          "name": "Addressable Header 1, LED 31"
+        },
+        {
+          "name": "Addressable Header 1, LED 32"
+        },
+        {
+          "name": "Addressable Header 1, LED 33"
+        },
+        {
+          "name": "Addressable Header 1, LED 34"
+        },
+        {
+          "name": "Addressable Header 1, LED 35"
+        },
+        {
+          "name": "Addressable Header 1, LED 36"
+        },
+        {
+          "name": "Addressable Header 1, LED 37"
+        },
+        {
+          "name": "Addressable Header 1, LED 38"
+        },
+        {
+          "name": "Addressable Header 1, LED 39"
+        },
+        {
+          "name": "Addressable Header 1, LED 40"
+        },
+        {
+          "name": "Addressable Header 1, LED 41"
+        },
+        {
+          "name": "Addressable Header 1, LED 42"
+        },
+        {
+          "name": "Addressable Header 1, LED 43"
+        },
+        {
+          "name": "Addressable Header 1, LED 44"
+        },
+        {
+          "name": "Addressable Header 1, LED 45"
+        },
+        {
+          "name": "Addressable Header 1, LED 46"
+        },
+        {
+          "name": "Addressable Header 1, LED 47"
+        },
+        {
+          "name": "Addressable Header 1, LED 48"
+        },
+        {
+          "name": "Addressable Header 1, LED 49"
+        },
+        {
+          "name": "Addressable Header 1, LED 50"
+        },
+        {
+          "name": "Addressable Header 1, LED 51"
+        },
+        {
+          "name": "Addressable Header 1, LED 52"
+        },
+        {
+          "name": "Addressable Header 1, LED 53"
+        },
+        {
+          "name": "Addressable Header 1, LED 54"
+        },
+        {
+          "name": "Addressable Header 1, LED 55"
+        },
+        {
+          "name": "Addressable Header 1, LED 56"
+        },
+        {
+          "name": "Addressable Header 1, LED 57"
+        },
+        {
+          "name": "Addressable Header 1, LED 58"
+        },
+        {
+          "name": "Addressable Header 1, LED 59"
+        },
+        {
+          "name": "Addressable Header 1, LED 60"
+        },
+        {
+          "name": "Addressable Header 1, LED 61"
+        },
+        {
+          "name": "Addressable Header 1, LED 62"
+        },
+        {
+          "name": "Addressable Header 1, LED 63"
+        },
+        {
+          "name": "Addressable Header 1, LED 64"
+        },
+        {
+          "name": "Addressable Header 1, LED 65"
+        },
+        {
+          "name": "Addressable Header 1, LED 66"
+        },
+        {
+          "name": "Addressable Header 1, LED 67"
+        },
+        {
+          "name": "Addressable Header 1, LED 68"
+        },
+        {
+          "name": "Addressable Header 1, LED 69"
+        },
+        {
+          "name": "Addressable Header 1, LED 70"
+        },
+        {
+          "name": "Addressable Header 1, LED 71"
+        },
+        {
+          "name": "Addressable Header 1, LED 72"
+        },
+        {
+          "name": "Addressable Header 1, LED 73"
+        },
+        {
+          "name": "Addressable Header 1, LED 74"
+        },
+        {
+          "name": "Addressable Header 1, LED 75"
+        },
+        {
+          "name": "Addressable Header 1, LED 76"
+        },
+        {
+          "name": "Addressable Header 1, LED 77"
+        },
+        {
+          "name": "Addressable Header 1, LED 78"
+        },
+        {
+          "name": "Addressable Header 1, LED 79"
+        },
+        {
+          "name": "Addressable Header 1, LED 80"
+        },
+        {
+          "name": "Addressable Header 2, LED 1"
+        },
+        {
+          "name": "Addressable Header 2, LED 2"
+        },
+        {
+          "name": "Addressable Header 2, LED 3"
+        },
+        {
+          "name": "Addressable Header 2, LED 4"
+        },
+        {
+          "name": "Addressable Header 2, LED 5"
+        },
+        {
+          "name": "Addressable Header 2, LED 6"
+        },
+        {
+          "name": "Addressable Header 2, LED 7"
+        },
+        {
+          "name": "Addressable Header 2, LED 8"
+        },
+        {
+          "name": "Addressable Header 2, LED 9"
+        },
+        {
+          "name": "Addressable Header 2, LED 10"
+        },
+        {
+          "name": "Addressable Header 2, LED 11"
+        },
+        {
+          "name": "Addressable Header 2, LED 12"
+        },
+        {
+          "name": "Addressable Header 2, LED 13"
+        },
+        {
+          "name": "Addressable Header 2, LED 14"
+        },
+        {
+          "name": "Addressable Header 2, LED 15"
+        },
+        {
+          "name": "Addressable Header 2, LED 16"
+        },
+        {
+          "name": "Addressable Header 2, LED 17"
+        },
+        {
+          "name": "Addressable Header 2, LED 18"
+        },
+        {
+          "name": "Addressable Header 2, LED 19"
+        },
+        {
+          "name": "Addressable Header 2, LED 20"
+        },
+        {
+          "name": "Addressable Header 2, LED 21"
+        },
+        {
+          "name": "Addressable Header 2, LED 22"
+        },
+        {
+          "name": "Addressable Header 2, LED 23"
+        },
+        {
+          "name": "Addressable Header 2, LED 24"
+        },
+        {
+          "name": "Addressable Header 2, LED 25"
+        },
+        {
+          "name": "Addressable Header 2, LED 26"
+        },
+        {
+          "name": "Addressable Header 2, LED 27"
+        },
+        {
+          "name": "Addressable Header 2, LED 28"
+        },
+        {
+          "name": "Addressable Header 2, LED 29"
+        },
+        {
+          "name": "Addressable Header 2, LED 30"
+        },
+        {
+          "name": "Addressable Header 2, LED 31"
+        },
+        {
+          "name": "Addressable Header 2, LED 32"
+        },
+        {
+          "name": "Addressable Header 2, LED 33"
+        },
+        {
+          "name": "Addressable Header 2, LED 34"
+        },
+        {
+          "name": "Addressable Header 2, LED 35"
+        },
+        {
+          "name": "Addressable Header 2, LED 36"
+        },
+        {
+          "name": "Addressable Header 2, LED 37"
+        },
+        {
+          "name": "Addressable Header 2, LED 38"
+        },
+        {
+          "name": "Addressable Header 2, LED 39"
+        },
+        {
+          "name": "Addressable Header 2, LED 40"
+        },
+        {
+          "name": "Addressable Header 2, LED 41"
+        },
+        {
+          "name": "Addressable Header 2, LED 42"
+        },
+        {
+          "name": "Addressable Header 2, LED 43"
+        },
+        {
+          "name": "Addressable Header 2, LED 44"
+        },
+        {
+          "name": "Addressable Header 2, LED 45"
+        },
+        {
+          "name": "Addressable Header 2, LED 46"
+        },
+        {
+          "name": "Addressable Header 2, LED 47"
+        },
+        {
+          "name": "Addressable Header 2, LED 48"
+        },
+        {
+          "name": "Addressable Header 2, LED 49"
+        },
+        {
+          "name": "Addressable Header 2, LED 50"
+        },
+        {
+          "name": "Addressable Header 2, LED 51"
+        },
+        {
+          "name": "Addressable Header 2, LED 52"
+        },
+        {
+          "name": "Addressable Header 2, LED 53"
+        },
+        {
+          "name": "Addressable Header 2, LED 54"
+        },
+        {
+          "name": "Addressable Header 2, LED 55"
+        },
+        {
+          "name": "Addressable Header 2, LED 56"
+        },
+        {
+          "name": "Addressable Header 2, LED 57"
+        },
+        {
+          "name": "Addressable Header 2, LED 58"
+        },
+        {
+          "name": "Addressable Header 2, LED 59"
+        },
+        {
+          "name": "Addressable Header 2, LED 60"
+        },
+        {
+          "name": "Addressable Header 2, LED 61"
+        },
+        {
+          "name": "Addressable Header 2, LED 62"
+        },
+        {
+          "name": "Addressable Header 2, LED 63"
+        },
+        {
+          "name": "Addressable Header 2, LED 64"
+        },
+        {
+          "name": "Addressable Header 2, LED 65"
+        },
+        {
+          "name": "Addressable Header 2, LED 66"
+        },
+        {
+          "name": "Addressable Header 2, LED 67"
+        },
+        {
+          "name": "Addressable Header 2, LED 68"
+        },
+        {
+          "name": "Addressable Header 2, LED 69"
+        },
+        {
+          "name": "Addressable Header 2, LED 70"
+        },
+        {
+          "name": "Addressable Header 2, LED 71"
+        },
+        {
+          "name": "Addressable Header 2, LED 72"
+        },
+        {
+          "name": "Addressable Header 2, LED 73"
+        },
+        {
+          "name": "Addressable Header 2, LED 74"
+        },
+        {
+          "name": "Addressable Header 2, LED 75"
+        },
+        {
+          "name": "Addressable Header 2, LED 76"
+        },
+        {
+          "name": "Addressable Header 2, LED 77"
+        },
+        {
+          "name": "Addressable Header 2, LED 78"
+        },
+        {
+          "name": "Addressable Header 2, LED 79"
+        },
+        {
+          "name": "Addressable Header 2, LED 80"
+        },
+        {
+          "name": "PCH, LED 1"
+        },
+        {
+          "name": "PCH, LED 2"
+        },
+        {
+          "name": "PCH, LED 3"
+        },
+        {
+          "name": "PCH, LED 4"
+        },
+        {
+          "name": "PCH, LED 5"
+        },
+        {
+          "name": "PCH, LED 6"
+        },
+        {
+          "name": "PCB, LED 1"
+        },
+        {
+          "name": "PCB, LED 2"
+        },
+        {
+          "name": "PCB, LED 3"
+        },
+        {
+          "name": "PCB, LED 4"
+        },
+        {
+          "name": "PCB, LED 5"
+        },
+        {
+          "name": "PCB, LED 6"
+        },
+        {
+          "name": "PCB, LED 7"
+        },
+        {
+          "name": "PCB, LED 8"
+        },
+        {
+          "name": "PCB, LED 9"
+        },
+        {
+          "name": "PCB, LED 10"
+        },
+        {
+          "name": "PCB, LED 11"
+        },
+        {
+          "name": "PCB, LED 12"
+        },
+        {
+          "name": "PCB, LED 13"
+        },
+        {
+          "name": "PCB, LED 14"
+        },
+        {
+          "name": "PCB, LED 15"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 1"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 2"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 3"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 4"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 5"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 6"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 7"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 8"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 9"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 10"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 11"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 12"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 13"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 14"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 15"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 16"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 17"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 18"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 19"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 20"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 21"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 22"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 23"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 24"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 25"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 26"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 27"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 28"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 29"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 30"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 31"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 32"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 33"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 34"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 35"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 36"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 37"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 38"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 39"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 40"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 41"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 42"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 43"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 44"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 45"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 46"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 47"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 48"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 49"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 50"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 51"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 52"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 53"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 54"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 55"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 56"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 57"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 58"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 59"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 60"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 61"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 62"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 63"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 64"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 65"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 66"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 67"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 68"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 69"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 70"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 71"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 72"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 73"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 74"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 75"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 76"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 77"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 78"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 79"
+        },
+        {
+          "name": "Addressable Header 3/Audio, LED 80"
+        }
+      ],
+      "colors": [
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        }
+      ],
+      "led_display_names": [],
+      "flags": "LOCAL",
+      "display_name": "",
+      "configuration": ""
+    }
+  ]
+]
