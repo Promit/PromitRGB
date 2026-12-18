@@ -19,6 +19,8 @@ pub struct Shell {
     /// Where the window was when it closed, so it opens there again.
     bounds: Option<WindowBounds>,
     tray: Option<Tray>,
+    /// Tells the app when the computer wakes (Windows only so far).
+    _resume: Option<promitrgb_sys::ResumeWatch>,
     /// The unshown window a background start makes the app in is being closed: that
     /// close doesn't quit.
     closing_hidden: bool,
@@ -42,6 +44,10 @@ pub fn start(
             let _ = show.try_send(TrayAction::Show);
         });
     }
+    let woke = tx.clone();
+    let resume = promitrgb_sys::ResumeWatch::new(move || {
+        let _ = woke.try_send(TrayAction::Woke);
+    });
     let tray = Tray::new(tx);
     cx.set_global(Shell {
         app: None,
@@ -49,6 +55,7 @@ pub fn start(
         window: None,
         bounds: None,
         tray,
+        _resume: resume,
         closing_hidden: false,
     });
     cx.spawn(async move |cx| {
@@ -56,6 +63,7 @@ pub fn start(
             cx.update(|cx| match action {
                 TrayAction::Show => show(cx),
                 TrayAction::Quit => cx.quit(),
+                TrayAction::Woke => woke_up(cx),
             });
         }
     })
@@ -65,12 +73,15 @@ pub fn start(
     cx.set_quit_mode(QuitMode::Explicit);
     cx.on_window_closed(|cx, _| {
         if std::mem::take(&mut cx.global_mut::<Shell>().closing_hidden) {
+            go_headless(cx);
             return;
         }
         if cx.windows().is_empty() {
             let stay = stays_in_tray(cx);
             log::info!("window closed; staying in the tray: {stay}");
-            if !stay {
+            if stay {
+                go_headless(cx);
+            } else {
                 cx.quit();
             }
         }
@@ -83,6 +94,41 @@ pub fn start(
         show(cx);
     }
 }
+
+/// Devices often go back to their own lighting while the computer sleeps. Once they've
+/// had a moment to come back, the device list is read again and saved lighting is put
+/// back on every device, as after a reconnect.
+fn woke_up(cx: &mut App) {
+    log::info!("woke from sleep; re-applying lighting shortly");
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(AFTER_WAKE).await;
+        cx.update(|cx| {
+            if let Some(app) = cx.global::<Shell>().app.clone() {
+                app.update(cx, |app, _| app.reapply_after_wake());
+            }
+        });
+    })
+    .detach();
+}
+
+/// With no window open, lets GPUI release its graphics session, which also stops its
+/// per-frame (vsync) thread: in the tray nothing is drawn, so nothing should wake for
+/// frames. [`open`] connects again first.
+fn go_headless(cx: &mut App) {
+    if !cx.windows().is_empty() || cx.graphical_environment().is_none() {
+        return;
+    }
+    let done = cx.request_windowing(WindowingRequest::Headless);
+    cx.spawn(async move |_| {
+        if let Err(e) = done.await {
+            log::info!("staying connected to the display: {e:#}");
+        }
+    })
+    .detach();
+}
+
+/// How long devices are given to come back after the computer wakes.
+const AFTER_WAKE: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// True when there's a tray icon to come back from.
 pub fn has_tray(cx: &App) -> bool {
@@ -112,8 +158,25 @@ pub fn show(cx: &mut App) {
 }
 
 /// Opens a window for the app, making the app first if this is the first window. An
-/// unshown window (`visible` false) only makes the app, and is closed at once.
+/// unshown window (`visible` false) only makes the app, and is closed at once. Connects
+/// to the display again first if the app went headless in the tray.
 fn open(visible: bool, cx: &mut App) {
+    if cx.graphical_environment().is_some() {
+        open_now(visible, cx);
+        return;
+    }
+    let connected =
+        cx.request_windowing(WindowingRequest::Windowed(GraphicalEnvironment::detect()));
+    cx.spawn(async move |cx| {
+        if let Err(e) = connected.await {
+            log::warn!("can't connect to the display: {e:#}");
+        }
+        cx.update(|cx| open_now(visible, cx));
+    })
+    .detach();
+}
+
+fn open_now(visible: bool, cx: &mut App) {
     let shell = cx.global_mut::<Shell>();
     let app = shell.app.clone();
     let start = shell.start.take();

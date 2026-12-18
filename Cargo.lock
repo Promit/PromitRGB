@@ -5369,6 +5369,7 @@ dependencies = [
  "log",
  "orgb-proto",
  "promitrgb-core",
+ "promitrgb-sys",
  "resvg",
  "tray-icon",
  "windows-registry 0.6.1",
@@ -5402,6 +5403,7 @@ dependencies = [
 name = "promitrgb-sys"
 version = "0.1.0"
 dependencies = [
+ "log",
  "windows-sys 0.61.2",
 ]
 

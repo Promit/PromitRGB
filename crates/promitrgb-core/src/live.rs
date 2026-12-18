@@ -5,7 +5,7 @@
 //! notifications; reconnects when the connection drops. A server it launched is stopped
 //! when the backend shuts down.
 
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use orgb_client::{Client, ConnectOptions, Event};
@@ -21,10 +21,10 @@ use crate::device::{Device, DeviceKey};
 use crate::server::{self, LaunchedServer, WaitError};
 use crate::settings::Settings;
 
-/// Wait between reconnection attempts.
-const RETRY_INTERVAL: Duration = Duration::from_secs(3);
-/// How long the command loop waits for work before checking server events.
-const IDLE: Duration = Duration::from_millis(10);
+/// The first wait before reconnecting; it doubles after each failed attempt, up to
+/// [`RETRY_MAX`], and starts again after a connection.
+const RETRY_FIRST: Duration = Duration::from_secs(3);
+const RETRY_MAX: Duration = Duration::from_secs(15);
 /// Commands that arrive within this window are written together (coalesced).
 const BATCH_WINDOW: Duration = Duration::from_millis(4);
 /// The longest a rescan (to pause or resume a device) is waited for.
@@ -38,8 +38,8 @@ pub struct LiveBackend;
 
 impl LiveBackend {
     pub fn spawn(settings: Settings) -> BackendHandle {
-        BackendHandle::spawn("promitrgb-live-backend", move |rx, tx| {
-            Worker::new(settings, rx, tx).run()
+        BackendHandle::spawn("promitrgb-live-backend", move |rx, poke, tx| {
+            Worker::new(settings, rx, poke, tx).run()
         })
     }
 }
@@ -53,6 +53,8 @@ enum Ended {
 struct Worker {
     settings: Settings,
     rx: Receiver<Command>,
+    /// Into `rx`, for the thread that passes server notifications on.
+    poke: Sender<Command>,
     tx: Sender<BackendEvent>,
     launched: Option<LaunchedServer>,
     /// Devices to keep excluded on the server, kept in step with the UI's paused list.
@@ -60,7 +62,12 @@ struct Worker {
 }
 
 impl Worker {
-    fn new(settings: Settings, rx: Receiver<Command>, tx: Sender<BackendEvent>) -> Self {
+    fn new(
+        settings: Settings,
+        rx: Receiver<Command>,
+        poke: Sender<Command>,
+        tx: Sender<BackendEvent>,
+    ) -> Self {
         let paused = settings
             .paused_devices
             .iter()
@@ -69,6 +76,7 @@ impl Worker {
         Self {
             settings,
             rx,
+            poke,
             tx,
             launched: None,
             paused,
@@ -84,21 +92,26 @@ impl Worker {
     }
 
     fn run(mut self) {
+        let mut retry = RETRY_FIRST;
         loop {
             self.status(ConnectionStatus::Connecting);
             match self.connect() {
-                Ok(client) => match self.session(client) {
-                    Ended::Shutdown => break,
-                    Ended::Disconnected(reason) => {
-                        self.status(ConnectionStatus::Disconnected { reason });
+                Ok(client) => {
+                    retry = RETRY_FIRST;
+                    match self.session(client) {
+                        Ended::Shutdown => break,
+                        Ended::Disconnected(reason) => {
+                            self.status(ConnectionStatus::Disconnected { reason });
+                        }
                     }
-                },
+                }
                 Err(Some(reason)) => self.status(ConnectionStatus::Disconnected { reason }),
                 Err(None) => break, // shut down while connecting
             }
-            if self.sleep_or_shutdown(RETRY_INTERVAL) {
+            if self.sleep_or_shutdown(retry) {
                 break;
             }
+            retry = next_retry(retry);
         }
         // Dropping `launched` stops a server we started (and only that one).
         self.launched = None;
@@ -212,7 +225,24 @@ impl Worker {
     }
 
     fn session(&mut self, client: Client) -> Ended {
-        let events = client.take_events().expect("fresh client");
+        // Server notifications are passed on by a thread of their own, which wakes the
+        // command loop below; so that loop sleeps until there's something to do. The
+        // thread ends with the connection.
+        let (forward, events) = mpsc::channel();
+        let raw = client.take_events().expect("fresh client");
+        let poke = self.poke.clone();
+        if let Err(e) = std::thread::Builder::new()
+            .name("promitrgb-server-events".into())
+            .spawn(move || {
+                for ev in raw {
+                    if forward.send(ev).is_err() || poke.send(Command::Wake).is_err() {
+                        break;
+                    }
+                }
+            })
+        {
+            return Ended::Disconnected(format!("Couldn't start reading notifications: {e}"));
+        }
         let info = client.server_info();
         let mut name = info.name.clone().unwrap_or_else(|| "OpenRGB".into());
         if self.launched.is_some() {
@@ -233,12 +263,14 @@ impl Worker {
                 }
             }
             // Then commands.
-            let Some(batch) = next_batch(&self.rx, IDLE, BATCH_WINDOW) else {
+            let Some(batch) = next_batch(&self.rx, None, BATCH_WINDOW) else {
                 return Ended::Shutdown;
             };
             for cmd in batch {
                 let result = match cmd {
                     Command::Shutdown => return Ended::Shutdown,
+                    // Notifications are read at the top of the loop.
+                    Command::Wake => Ok(()),
                     Command::Pause(key) => match self.pause(&client, &events, &key) {
                         Ok(result) => {
                             self.emit(BackendEvent::Paused { key, result });
@@ -574,7 +606,8 @@ impl Worker {
             | Command::Pause(_)
             | Command::Resume(_)
             | Command::GetDrivers
-            | Command::SetDrivers(_) => {}
+            | Command::SetDrivers(_)
+            | Command::Wake => {}
             Command::Refresh => self.refresh(client)?,
             Command::SetColors { id, colors } => client.update_leds(id, &colors)?,
             Command::SetCustomMode { id } => {
@@ -615,5 +648,27 @@ impl Worker {
             }
         }
         Ok(())
+    }
+}
+
+/// The wait before the next reconnection attempt.
+fn next_retry(d: Duration) -> Duration {
+    (d * 2).min(RETRY_MAX)
+}
+
+#[cfg(test)]
+mod retry_tests {
+    use super::*;
+
+    #[test]
+    fn reconnecting_backs_off_to_fifteen_seconds() {
+        let mut d = RETRY_FIRST;
+        let mut waits = vec![d];
+        for _ in 0..4 {
+            d = next_retry(d);
+            waits.push(d);
+        }
+        let secs: Vec<u64> = waits.iter().map(Duration::as_secs).collect();
+        assert_eq!(secs, [3, 6, 12, 15, 15]);
     }
 }

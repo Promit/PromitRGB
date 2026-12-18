@@ -169,6 +169,13 @@ impl PromitApp {
         }
     }
 
+    /// After the computer wakes: reads the devices again, and the update that follows
+    /// re-applies saved lighting to every device.
+    pub fn reapply_after_wake(&mut self) {
+        self.reapplied.clear();
+        self.send(promitrgb_core::backend::Command::Refresh);
+    }
+
     // ---- presets of the shown device ----
 
     pub fn switch_preset(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {

@@ -30,6 +30,32 @@ impl ChildGuard {
     }
 }
 
+/// Calls a function each time the computer wakes from sleep or hibernation, on a
+/// thread of the system's; stops when dropped. Only on Windows so far: elsewhere
+/// [`ResumeWatch::new`] gives `None`.
+#[derive(Debug)]
+pub struct ResumeWatch {
+    #[cfg(windows)]
+    _inner: windows::Resume,
+}
+
+impl ResumeWatch {
+    pub fn new(on_resume: impl Fn() + Send + Sync + 'static) -> Option<Self> {
+        #[cfg(windows)]
+        {
+            windows::Resume::watch(Box::new(on_resume))
+                .inspect_err(|e| log::warn!("can't watch for wake from sleep: {e}"))
+                .ok()
+                .map(|inner| Self { _inner: inner })
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = on_resume;
+            None
+        }
+    }
+}
+
 #[cfg(windows)]
 #[allow(unsafe_code)]
 mod windows {
@@ -86,12 +112,101 @@ mod windows {
             }
         }
     }
+
+    use windows_sys::Win32::System::Power::{
+        DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, PowerRegisterSuspendResumeNotification,
+        PowerUnregisterSuspendResumeNotification,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        DEVICE_NOTIFY_CALLBACK, PBT_APMRESUMEAUTOMATIC,
+    };
+
+    type OnResume = Box<dyn Fn() + Send + Sync>;
+
+    /// A suspend/resume registration. The callback and its parameters live as long as it.
+    pub struct Resume {
+        handle: *mut core::ffi::c_void,
+        /// Kept alive for the system, which was given pointers to them.
+        _params: Box<DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS>,
+        context: *mut OnResume,
+    }
+
+    impl std::fmt::Debug for Resume {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.debug_struct("Resume").finish_non_exhaustive()
+        }
+    }
+
+    impl Resume {
+        pub fn watch(on_resume: OnResume) -> std::io::Result<Self> {
+            let context = Box::into_raw(Box::new(on_resume));
+            let mut params = Box::new(DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS {
+                Callback: Some(callback),
+                Context: context.cast(),
+            });
+            let mut handle = std::ptr::null_mut();
+            // SAFETY: `params` and the context it points to stay allocated until Drop
+            // unregisters; the callback only reads the context.
+            let err = unsafe {
+                PowerRegisterSuspendResumeNotification(
+                    DEVICE_NOTIFY_CALLBACK,
+                    (&raw mut *params).cast(),
+                    &mut handle,
+                )
+            };
+            if err != 0 {
+                // SAFETY: not registered, so nothing else holds the context.
+                drop(unsafe { Box::from_raw(context) });
+                return Err(std::io::Error::from_raw_os_error(err as i32));
+            }
+            Ok(Self {
+                handle,
+                _params: params,
+                context,
+            })
+        }
+    }
+
+    /// The system calls this on each power event; only waking is passed on.
+    unsafe extern "system" fn callback(
+        context: *const core::ffi::c_void,
+        kind: u32,
+        _setting: *const core::ffi::c_void,
+    ) -> u32 {
+        if kind == PBT_APMRESUMEAUTOMATIC && !context.is_null() {
+            // SAFETY: the context is the `OnResume` box `watch` registered, alive until
+            // Drop (and then leaked, never freed while a call could be running).
+            let on_resume = unsafe { &*context.cast::<OnResume>() };
+            on_resume();
+        }
+        0
+    }
+
+    impl Drop for Resume {
+        fn drop(&mut self) {
+            // SAFETY: the handle came from a successful registration and is unregistered
+            // once. The context is left allocated: a call already under way may still
+            // read it, and one small allocation is cheaper than that risk.
+            unsafe {
+                PowerUnregisterSuspendResumeNotification(self.handle as _);
+            }
+            let _ = self.context;
+        }
+    }
 }
 
 // The guard only does anything on Windows, so only there is there anything to test.
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
+
+    /// Registering for wake notices works, and dropping the watch unregisters.
+    #[test]
+    fn a_resume_watch_registers_and_unregisters() {
+        let watch = ResumeWatch::new(|| {});
+        assert!(watch.is_some());
+        drop(watch);
+    }
 
     /// Dropping the guard ends the child (as our own exit would).
     #[test]

@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 gpui-kit = "1.0.0"
 promitrgb-core = { workspace = true }
+promitrgb-sys = { workspace = true }
 orgb-proto = { workspace = true }
 log = { workspace = true }
 async-channel = "2"

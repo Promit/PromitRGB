@@ -61,6 +61,9 @@ pub enum Command {
     SetDrivers(Vec<(String, bool)>),
     /// Stop the backend thread.
     Shutdown,
+    /// Not from the UI: wakes the backend thread because something it waits on (a server
+    /// notification) has arrived. Does nothing by itself.
+    Wake,
 }
 
 /// The backend's connection state.
@@ -186,14 +189,18 @@ impl BackendHandle {
     /// Runs `worker` on a new thread with the other ends of the channels.
     pub fn spawn(
         name: &str,
-        worker: impl FnOnce(Receiver<Command>, Sender<BackendEvent>) + Send + 'static,
+        worker: impl FnOnce(Receiver<Command>, Sender<Command>, Sender<BackendEvent>) + Send + 'static,
     ) -> Self {
         let (tx, cmd_rx) = mpsc::channel();
         let (worker_tx, worker_rx) = mpsc::channel::<BackendEvent>();
         let (ev_tx, rx) = mpsc::channel();
         let thread = std::thread::Builder::new()
             .name(name.into())
-            .spawn(move || worker(cmd_rx, worker_tx))
+            .spawn({
+                // The worker's own way into its command queue, for its other threads.
+                let poke = tx.clone();
+                move || worker(cmd_rx, poke, worker_tx)
+            })
             .expect("spawn backend thread");
         // Passes events on and wakes the UI. It blocks while there are none, and ends when
         // the worker's senders are gone.
@@ -301,21 +308,26 @@ fn command_device(c: &Command) -> Option<u32> {
         | Command::Pause(_)
         | Command::Resume(_)
         | Command::GetDrivers
-        | Command::SetDrivers(_) => None,
+        | Command::SetDrivers(_)
+        | Command::Wake => None,
     }
 }
 
-/// Waits for the next command, then gathers whatever else arrives within `window` so it
-/// can be coalesced. Returns `None` when the UI has gone away.
+/// Waits for the next command (blocking, or for at most `idle`), then gathers whatever
+/// else arrives within `window` so it can be coalesced. Returns `None` when the UI has
+/// gone away.
 pub(crate) fn next_batch(
     rx: &Receiver<Command>,
-    idle: Duration,
+    idle: Option<Duration>,
     window: Duration,
 ) -> Option<Vec<Command>> {
-    let first = match rx.recv_timeout(idle) {
-        Ok(c) => c,
-        Err(RecvTimeoutError::Timeout) => return Some(vec![]),
-        Err(RecvTimeoutError::Disconnected) => return None,
+    let first = match idle {
+        None => rx.recv().ok()?,
+        Some(idle) => match rx.recv_timeout(idle) {
+            Ok(c) => c,
+            Err(RecvTimeoutError::Timeout) => return Some(vec![]),
+            Err(RecvTimeoutError::Disconnected) => return None,
+        },
     };
     let mut batch = vec![first];
     let deadline = Instant::now() + window;
@@ -343,7 +355,7 @@ impl MockBackend {
     }
 
     pub fn spawn_with(devices: Vec<(u32, Controller)>, can_pause: bool) -> BackendHandle {
-        BackendHandle::spawn("promitrgb-mock-backend", move |rx, tx| {
+        BackendHandle::spawn("promitrgb-mock-backend", move |rx, _poke, tx| {
             let mut devices: Vec<Device> = devices
                 .into_iter()
                 .map(|(id, c)| Device::new(id, c))
@@ -371,9 +383,7 @@ impl MockBackend {
                 server: "Mock devices".into(),
             }));
             let _ = tx.send(BackendEvent::Devices(devices.clone()));
-            while let Some(batch) =
-                next_batch(&rx, Duration::from_millis(250), Duration::from_millis(2))
-            {
+            while let Some(batch) = next_batch(&rx, None, Duration::from_millis(2)) {
                 for cmd in batch {
                     if !mock.apply(&mut devices, &cmd, &tx) {
                         return;
@@ -475,6 +485,7 @@ fn apply_to_devices(devices: &mut [Device], cmd: &Command, tx: &Sender<BackendEv
     let find = |devices: &mut [Device], id: u32| devices.iter_mut().position(|d| d.id == id);
     match cmd {
         Command::Shutdown => return false,
+        Command::Wake => {}
         // Handled by `Mock::apply`; the mock's settings only change when set.
         Command::Pause(_)
         | Command::Resume(_)

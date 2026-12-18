@@ -115,6 +115,11 @@ pub struct PromitApp {
     pub speed_synced: Option<(DeviceKey, usize, u32)>,
     _poll: Task<()>,
     _appearance: Option<Subscription>,
+    /// Starts and stops `settings_refresh` as the window gains and loses focus.
+    _activation: Option<Subscription>,
+    /// Re-reads the shown device's settings every [`DEVICE_SETTINGS_INTERVAL`]; only
+    /// while the window has focus.
+    settings_refresh: Option<Task<()>>,
     /// Devices whose file has changes not yet written.
     pub unsaved_files: HashSet<DeviceKey>,
     /// Asks for a save of `unsaved_files` after [`crate::presets::SAVE_INTERVAL`].
@@ -186,6 +191,7 @@ pub struct PromitApp {
 
 /// What [`PromitApp`] holds per window: made again when a window opens.
 struct WindowParts {
+    activation: Subscription,
     appearance: Subscription,
     picker: Entity<crate::ui::color_field::ColorField>,
     picker_sub: Subscription,
@@ -205,22 +211,9 @@ struct WindowParts {
 
 impl WindowParts {
     fn new(settings: &Settings, window: &mut Window, cx: &mut Context<PromitApp>) -> Self {
-        cx.spawn_in(window, async move |this, cx| {
-            loop {
-                cx.background_executor()
-                    .timer(DEVICE_SETTINGS_INTERVAL)
-                    .await;
-                let alive = this.update_in(cx, |app, window, _| {
-                    if window.is_window_active() {
-                        app.refresh_device_settings();
-                    }
-                });
-                if alive.is_err() {
-                    break;
-                }
-            }
-        })
-        .detach();
+        let activation = cx.observe_window_activation(window, |app, window, cx| {
+            app.sync_settings_refresh(window, cx);
+        });
         let appearance = cx.observe_window_appearance(window, |app, window, cx| {
             if app.settings.theme == ThemeChoice::System {
                 crate::theme::apply(&app.settings, Some(window), cx);
@@ -294,6 +287,7 @@ impl WindowParts {
                 )
         });
         Self {
+            activation,
             appearance,
             picker,
             picker_sub,
@@ -353,6 +347,7 @@ impl PromitApp {
             async {}
         });
         let WindowParts {
+            activation,
             appearance,
             picker,
             picker_sub,
@@ -433,6 +428,8 @@ impl PromitApp {
             _speed: speed_sub,
             _poll: poll,
             _appearance: Some(appearance),
+            _activation: Some(activation),
+            settings_refresh: None,
             _quit: quit,
         }
     }
@@ -442,6 +439,7 @@ impl PromitApp {
     /// picker, a drag in progress) starts fresh.
     pub fn attach_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let WindowParts {
+            activation,
             appearance,
             picker,
             picker_sub,
@@ -458,6 +456,7 @@ impl PromitApp {
             address_input,
             path_input,
         } = WindowParts::new(&self.settings, window, cx);
+        self._activation = Some(activation);
         self._appearance = Some(appearance);
         self.picker = picker;
         self._picker = picker_sub;
@@ -485,8 +484,33 @@ impl PromitApp {
         self.paint_pointer = None;
         self.sidebar_resizing = false;
         self.driver_search_changed(cx);
+        self.sync_settings_refresh(window, cx);
         window.focus(&self.focus, cx);
         cx.notify();
+    }
+
+    /// Runs the device-settings refresh while the window has focus, and not otherwise.
+    fn sync_settings_refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !window.is_window_active() {
+            self.settings_refresh = None;
+            return;
+        }
+        if self.settings_refresh.is_some() {
+            return;
+        }
+        self.settings_refresh = Some(cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(DEVICE_SETTINGS_INTERVAL)
+                    .await;
+                if this
+                    .update(cx, |app, _| app.refresh_device_settings())
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        }));
     }
 
     fn poll_backend(&mut self, cx: &mut Context<Self>) {

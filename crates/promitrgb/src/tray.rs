@@ -9,6 +9,8 @@ use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, 
 pub enum TrayAction {
     Show,
     Quit,
+    /// Not from the tray: the computer woke from sleep.
+    Woke,
 }
 
 /// Keeps the icon in the tray while held.
