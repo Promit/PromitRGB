@@ -31,14 +31,26 @@ use promitrgb_core::backend::{BackendHandle, MockBackend};
 use promitrgb_core::live::LiveBackend;
 use promitrgb_core::settings::{Settings, config_dir};
 
-const DEMO_DEVICES: &str = include_str!("../../../fixtures/g815.controllers.json");
+/// The demo's devices: the G815, then made-up devices with the other zone shapes
+/// (`fixtures/make_zone_shapes.py`).
+const DEMO_DEVICES: [&str; 2] = [
+    include_str!("../../../fixtures/g815.controllers.json"),
+    include_str!("../../../fixtures/zone-shapes.controllers.json"),
+];
 
 fn mock_backend(path: Option<&str>) -> BackendHandle {
-    let json = match path {
-        Some(p) => std::fs::read_to_string(p).unwrap_or_else(|e| panic!("can't read {p}: {e}")),
-        None => DEMO_DEVICES.to_string(),
+    let devices = match path {
+        Some(p) => {
+            let json = std::fs::read_to_string(p).unwrap_or_else(|e| panic!("can't read {p}: {e}"));
+            MockBackend::parse_devices(&json).expect("bad controllers file")
+        }
+        None => DEMO_DEVICES
+            .iter()
+            .flat_map(|json| MockBackend::parse_devices(json).expect("bad demo devices"))
+            .enumerate()
+            .map(|(i, (_, c))| (i as u32, c))
+            .collect(),
     };
-    let devices = MockBackend::parse_devices(&json).expect("bad controllers file");
     MockBackend::spawn(devices)
 }
 

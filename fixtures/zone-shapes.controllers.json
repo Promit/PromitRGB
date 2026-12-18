@@ -1,0 +1,1637 @@
+[
+  [
+    0,
+    {
+      "device_type": "LedStrip",
+      "name": "PromitRGB Test Strip Controller",
+      "vendor": "PromitRGB test",
+      "description": "Made-up device for trying zone shapes",
+      "version": "1",
+      "serial": "",
+      "location": "TEST: PromitRGB Test Strip Controller",
+      "active_mode": 0,
+      "modes": [
+        {
+          "name": "Direct",
+          "flags": "HAS_PER_LED_COLOR",
+          "speed_min": 0,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 0,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "PerLed",
+          "colors": []
+        },
+        {
+          "name": "Static",
+          "flags": "HAS_PER_LED_COLOR",
+          "speed_min": 0,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 0,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "PerLed",
+          "colors": []
+        },
+        {
+          "name": "Rainbow",
+          "flags": "HAS_SPEED",
+          "speed_min": 100,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 50,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Off",
+          "flags": "",
+          "speed_min": 0,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 0,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        }
+      ],
+      "zones": [
+        {
+          "name": "Status light",
+          "kind": "Single",
+          "leds_min": 1,
+          "leds_max": 1,
+          "leds_count": 1,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "Short strip",
+          "kind": "Linear",
+          "leds_min": 8,
+          "leds_max": 8,
+          "leds_count": 8,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "Long strip",
+          "kind": "Linear",
+          "leds_min": 45,
+          "leds_max": 45,
+          "leds_count": 45,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "Fan ring",
+          "kind": "LinearLoop",
+          "leds_min": 16,
+          "leds_max": 16,
+          "leds_count": 16,
+          "matrix_map": null,
+          "segments": [
+            {
+              "name": "Top half",
+              "kind": "Linear",
+              "start_idx": 0,
+              "leds_count": 8,
+              "matrix_map": null,
+              "flags": ""
+            },
+            {
+              "name": "Bottom half",
+              "kind": "Linear",
+              "start_idx": 8,
+              "leds_count": 8,
+              "matrix_map": null,
+              "flags": ""
+            }
+          ],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "Segmented bar",
+          "kind": "Segmented",
+          "leds_min": 12,
+          "leds_max": 12,
+          "leds_count": 12,
+          "matrix_map": null,
+          "segments": [
+            {
+              "name": "Left",
+              "kind": "Linear",
+              "start_idx": 0,
+              "leds_count": 4,
+              "matrix_map": null,
+              "flags": ""
+            },
+            {
+              "name": "Middle",
+              "kind": "Linear",
+              "start_idx": 4,
+              "leds_count": 4,
+              "matrix_map": null,
+              "flags": ""
+            },
+            {
+              "name": "Right",
+              "kind": "Linear",
+              "start_idx": 8,
+              "leds_count": 4,
+              "matrix_map": null,
+              "flags": ""
+            }
+          ],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "Channel 1",
+          "kind": "Linear",
+          "leds_min": 0,
+          "leds_max": 60,
+          "leds_count": 24,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "MANUALLY_CONFIGURABLE_SIZE",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "Channel 2",
+          "kind": "Linear",
+          "leds_min": 0,
+          "leds_max": 60,
+          "leds_count": 0,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "MANUALLY_CONFIGURABLE_SIZE",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "Unused port",
+          "kind": "Linear",
+          "leds_min": 0,
+          "leds_max": 0,
+          "leds_count": 0,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        }
+      ],
+      "leds": [
+        {
+          "name": "Status light, LED 1"
+        },
+        {
+          "name": "Short strip, LED 1"
+        },
+        {
+          "name": "Short strip, LED 2"
+        },
+        {
+          "name": "Short strip, LED 3"
+        },
+        {
+          "name": "Short strip, LED 4"
+        },
+        {
+          "name": "Short strip, LED 5"
+        },
+        {
+          "name": "Short strip, LED 6"
+        },
+        {
+          "name": "Short strip, LED 7"
+        },
+        {
+          "name": "Short strip, LED 8"
+        },
+        {
+          "name": "Long strip, LED 1"
+        },
+        {
+          "name": "Long strip, LED 2"
+        },
+        {
+          "name": "Long strip, LED 3"
+        },
+        {
+          "name": "Long strip, LED 4"
+        },
+        {
+          "name": "Long strip, LED 5"
+        },
+        {
+          "name": "Long strip, LED 6"
+        },
+        {
+          "name": "Long strip, LED 7"
+        },
+        {
+          "name": "Long strip, LED 8"
+        },
+        {
+          "name": "Long strip, LED 9"
+        },
+        {
+          "name": "Long strip, LED 10"
+        },
+        {
+          "name": "Long strip, LED 11"
+        },
+        {
+          "name": "Long strip, LED 12"
+        },
+        {
+          "name": "Long strip, LED 13"
+        },
+        {
+          "name": "Long strip, LED 14"
+        },
+        {
+          "name": "Long strip, LED 15"
+        },
+        {
+          "name": "Long strip, LED 16"
+        },
+        {
+          "name": "Long strip, LED 17"
+        },
+        {
+          "name": "Long strip, LED 18"
+        },
+        {
+          "name": "Long strip, LED 19"
+        },
+        {
+          "name": "Long strip, LED 20"
+        },
+        {
+          "name": "Long strip, LED 21"
+        },
+        {
+          "name": "Long strip, LED 22"
+        },
+        {
+          "name": "Long strip, LED 23"
+        },
+        {
+          "name": "Long strip, LED 24"
+        },
+        {
+          "name": "Long strip, LED 25"
+        },
+        {
+          "name": "Long strip, LED 26"
+        },
+        {
+          "name": "Long strip, LED 27"
+        },
+        {
+          "name": "Long strip, LED 28"
+        },
+        {
+          "name": "Long strip, LED 29"
+        },
+        {
+          "name": "Long strip, LED 30"
+        },
+        {
+          "name": "Long strip, LED 31"
+        },
+        {
+          "name": "Long strip, LED 32"
+        },
+        {
+          "name": "Long strip, LED 33"
+        },
+        {
+          "name": "Long strip, LED 34"
+        },
+        {
+          "name": "Long strip, LED 35"
+        },
+        {
+          "name": "Long strip, LED 36"
+        },
+        {
+          "name": "Long strip, LED 37"
+        },
+        {
+          "name": "Long strip, LED 38"
+        },
+        {
+          "name": "Long strip, LED 39"
+        },
+        {
+          "name": "Long strip, LED 40"
+        },
+        {
+          "name": "Long strip, LED 41"
+        },
+        {
+          "name": "Long strip, LED 42"
+        },
+        {
+          "name": "Long strip, LED 43"
+        },
+        {
+          "name": "Long strip, LED 44"
+        },
+        {
+          "name": "Long strip, LED 45"
+        },
+        {
+          "name": "Fan ring, LED 1"
+        },
+        {
+          "name": "Fan ring, LED 2"
+        },
+        {
+          "name": "Fan ring, LED 3"
+        },
+        {
+          "name": "Fan ring, LED 4"
+        },
+        {
+          "name": "Fan ring, LED 5"
+        },
+        {
+          "name": "Fan ring, LED 6"
+        },
+        {
+          "name": "Fan ring, LED 7"
+        },
+        {
+          "name": "Fan ring, LED 8"
+        },
+        {
+          "name": "Fan ring, LED 9"
+        },
+        {
+          "name": "Fan ring, LED 10"
+        },
+        {
+          "name": "Fan ring, LED 11"
+        },
+        {
+          "name": "Fan ring, LED 12"
+        },
+        {
+          "name": "Fan ring, LED 13"
+        },
+        {
+          "name": "Fan ring, LED 14"
+        },
+        {
+          "name": "Fan ring, LED 15"
+        },
+        {
+          "name": "Fan ring, LED 16"
+        },
+        {
+          "name": "Segmented bar, LED 1"
+        },
+        {
+          "name": "Segmented bar, LED 2"
+        },
+        {
+          "name": "Segmented bar, LED 3"
+        },
+        {
+          "name": "Segmented bar, LED 4"
+        },
+        {
+          "name": "Segmented bar, LED 5"
+        },
+        {
+          "name": "Segmented bar, LED 6"
+        },
+        {
+          "name": "Segmented bar, LED 7"
+        },
+        {
+          "name": "Segmented bar, LED 8"
+        },
+        {
+          "name": "Segmented bar, LED 9"
+        },
+        {
+          "name": "Segmented bar, LED 10"
+        },
+        {
+          "name": "Segmented bar, LED 11"
+        },
+        {
+          "name": "Segmented bar, LED 12"
+        },
+        {
+          "name": "Channel 1, LED 1"
+        },
+        {
+          "name": "Channel 1, LED 2"
+        },
+        {
+          "name": "Channel 1, LED 3"
+        },
+        {
+          "name": "Channel 1, LED 4"
+        },
+        {
+          "name": "Channel 1, LED 5"
+        },
+        {
+          "name": "Channel 1, LED 6"
+        },
+        {
+          "name": "Channel 1, LED 7"
+        },
+        {
+          "name": "Channel 1, LED 8"
+        },
+        {
+          "name": "Channel 1, LED 9"
+        },
+        {
+          "name": "Channel 1, LED 10"
+        },
+        {
+          "name": "Channel 1, LED 11"
+        },
+        {
+          "name": "Channel 1, LED 12"
+        },
+        {
+          "name": "Channel 1, LED 13"
+        },
+        {
+          "name": "Channel 1, LED 14"
+        },
+        {
+          "name": "Channel 1, LED 15"
+        },
+        {
+          "name": "Channel 1, LED 16"
+        },
+        {
+          "name": "Channel 1, LED 17"
+        },
+        {
+          "name": "Channel 1, LED 18"
+        },
+        {
+          "name": "Channel 1, LED 19"
+        },
+        {
+          "name": "Channel 1, LED 20"
+        },
+        {
+          "name": "Channel 1, LED 21"
+        },
+        {
+          "name": "Channel 1, LED 22"
+        },
+        {
+          "name": "Channel 1, LED 23"
+        },
+        {
+          "name": "Channel 1, LED 24"
+        }
+      ],
+      "colors": [
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        }
+      ],
+      "led_display_names": [],
+      "flags": "LOCAL",
+      "display_name": "",
+      "configuration": ""
+    }
+  ],
+  [
+    1,
+    {
+      "device_type": "Light",
+      "name": "PromitRGB Test Panel",
+      "vendor": "PromitRGB test",
+      "description": "Made-up device for trying zone shapes",
+      "version": "1",
+      "serial": "",
+      "location": "TEST: PromitRGB Test Panel",
+      "active_mode": 0,
+      "modes": [
+        {
+          "name": "Direct",
+          "flags": "HAS_PER_LED_COLOR",
+          "speed_min": 0,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 0,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "PerLed",
+          "colors": []
+        },
+        {
+          "name": "Static",
+          "flags": "HAS_PER_LED_COLOR",
+          "speed_min": 0,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 0,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "PerLed",
+          "colors": []
+        },
+        {
+          "name": "Rainbow",
+          "flags": "HAS_SPEED",
+          "speed_min": 100,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 50,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Off",
+          "flags": "",
+          "speed_min": 0,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 0,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        }
+      ],
+      "zones": [
+        {
+          "name": "Panel",
+          "kind": "Matrix",
+          "leds_min": 22,
+          "leds_max": 22,
+          "leds_count": 22,
+          "matrix_map": {
+            "height": 4,
+            "width": 6,
+            "cells": [
+              4294967295,
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              4294967295
+            ]
+          },
+          "segments": [],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "Edge strip",
+          "kind": "Linear",
+          "leds_min": 30,
+          "leds_max": 30,
+          "leds_count": 30,
+          "matrix_map": null,
+          "segments": [],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        }
+      ],
+      "leds": [
+        {
+          "name": "Panel, LED 1"
+        },
+        {
+          "name": "Panel, LED 2"
+        },
+        {
+          "name": "Panel, LED 3"
+        },
+        {
+          "name": "Panel, LED 4"
+        },
+        {
+          "name": "Panel, LED 5"
+        },
+        {
+          "name": "Panel, LED 6"
+        },
+        {
+          "name": "Panel, LED 7"
+        },
+        {
+          "name": "Panel, LED 8"
+        },
+        {
+          "name": "Panel, LED 9"
+        },
+        {
+          "name": "Panel, LED 10"
+        },
+        {
+          "name": "Panel, LED 11"
+        },
+        {
+          "name": "Panel, LED 12"
+        },
+        {
+          "name": "Panel, LED 13"
+        },
+        {
+          "name": "Panel, LED 14"
+        },
+        {
+          "name": "Panel, LED 15"
+        },
+        {
+          "name": "Panel, LED 16"
+        },
+        {
+          "name": "Panel, LED 17"
+        },
+        {
+          "name": "Panel, LED 18"
+        },
+        {
+          "name": "Panel, LED 19"
+        },
+        {
+          "name": "Panel, LED 20"
+        },
+        {
+          "name": "Panel, LED 21"
+        },
+        {
+          "name": "Panel, LED 22"
+        },
+        {
+          "name": "Edge strip, LED 1"
+        },
+        {
+          "name": "Edge strip, LED 2"
+        },
+        {
+          "name": "Edge strip, LED 3"
+        },
+        {
+          "name": "Edge strip, LED 4"
+        },
+        {
+          "name": "Edge strip, LED 5"
+        },
+        {
+          "name": "Edge strip, LED 6"
+        },
+        {
+          "name": "Edge strip, LED 7"
+        },
+        {
+          "name": "Edge strip, LED 8"
+        },
+        {
+          "name": "Edge strip, LED 9"
+        },
+        {
+          "name": "Edge strip, LED 10"
+        },
+        {
+          "name": "Edge strip, LED 11"
+        },
+        {
+          "name": "Edge strip, LED 12"
+        },
+        {
+          "name": "Edge strip, LED 13"
+        },
+        {
+          "name": "Edge strip, LED 14"
+        },
+        {
+          "name": "Edge strip, LED 15"
+        },
+        {
+          "name": "Edge strip, LED 16"
+        },
+        {
+          "name": "Edge strip, LED 17"
+        },
+        {
+          "name": "Edge strip, LED 18"
+        },
+        {
+          "name": "Edge strip, LED 19"
+        },
+        {
+          "name": "Edge strip, LED 20"
+        },
+        {
+          "name": "Edge strip, LED 21"
+        },
+        {
+          "name": "Edge strip, LED 22"
+        },
+        {
+          "name": "Edge strip, LED 23"
+        },
+        {
+          "name": "Edge strip, LED 24"
+        },
+        {
+          "name": "Edge strip, LED 25"
+        },
+        {
+          "name": "Edge strip, LED 26"
+        },
+        {
+          "name": "Edge strip, LED 27"
+        },
+        {
+          "name": "Edge strip, LED 28"
+        },
+        {
+          "name": "Edge strip, LED 29"
+        },
+        {
+          "name": "Edge strip, LED 30"
+        }
+      ],
+      "colors": [
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        }
+      ],
+      "led_display_names": [],
+      "flags": "LOCAL",
+      "display_name": "",
+      "configuration": ""
+    }
+  ]
+]

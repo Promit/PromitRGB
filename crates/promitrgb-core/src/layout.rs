@@ -259,8 +259,10 @@ pub fn short_label(name: &str) -> String {
             if let Some(rest) = other.strip_prefix("Number Pad ") {
                 return rest.to_string();
             }
-            // OpenRGB's generic "LED 12": the number is the useful part.
-            if let Some(n) = other.strip_prefix("LED ")
+            // OpenRGB's generic "LED 12" or "Zone name, LED 12": the number is the useful
+            // part.
+            let led = other.rsplit_once(", ").map_or(other, |(_, last)| last);
+            if let Some(n) = led.strip_prefix("LED ")
                 && n.chars().all(|c| c.is_ascii_digit())
                 && !n.is_empty()
             {
@@ -559,8 +561,9 @@ fn place_extras(out: &mut DeviceLayout, device: &Device, extras: &[usize], dx: f
 
 // ---- generic fallbacks ----------------------------------------------------------------
 
-/// One cell per matrix map position, zones stacked vertically. With more than one zone,
-/// each zone is a block captioned with its name.
+/// One cell per matrix map position, zones stacked vertically; zones without a map are
+/// strips wrapped at [`STRIP_WRAP`]. With more than one zone, each zone is a block
+/// captioned with its name.
 #[derive(Debug, Clone, Copy)]
 pub struct MatrixGrid;
 
@@ -575,11 +578,18 @@ impl LayoutSource for MatrixGrid {
             return None;
         }
         let starts = c.zone_start_indices();
-        let captioned = c.zones.len() > 1;
+        let shown = (0..c.zones.len())
+            .filter(|&zi| c.zones[zi].leds_count > 0 || c.zone_resizable(zi))
+            .count();
+        let captioned = shown > 1;
         let caption = if captioned { CAPTION_HEIGHT } else { 0. };
         let mut out = DeviceLayout::default();
         let mut y0 = 0.;
         for (zi, z) in c.zones.iter().enumerate() {
+            // As in [`LedStrip`]: empty zones only when they can be sized.
+            if z.leds_count == 0 && !c.zone_resizable(zi) {
+                continue;
+            }
             let start = starts[zi];
             let first = out.keys.len();
             let (w, h) = match &z.matrix_map {
@@ -587,11 +597,7 @@ impl LayoutSource for MatrixGrid {
                     grid(&mut out, device, m, start, y0 + caption);
                     (m.width as f32, m.height as f32)
                 }
-                _ => {
-                    let n = z.leds_count as usize;
-                    strip(&mut out, device, start, n, y0 + caption);
-                    (n as f32, 1.)
-                }
+                _ => wrapped_strip(&mut out, device, start, z.leds_count as usize, y0 + caption),
             };
             if captioned {
                 out.blocks.push(Block {
@@ -627,23 +633,6 @@ fn grid(out: &mut DeviceLayout, device: &Device, m: &MatrixMap, start: usize, y0
                     });
                 }
             }
-        }
-    }
-}
-
-fn strip(out: &mut DeviceLayout, device: &Device, start: usize, count: usize, y: f32) {
-    let leds = &device.controller.leds;
-    for k in 0..count {
-        let i = start + k;
-        if i < leds.len() {
-            out.keys.push(KeyRect {
-                led: i,
-                label: String::new(),
-                x: k as f32,
-                y,
-                w: 1.,
-                h: 1.,
-            });
         }
     }
 }

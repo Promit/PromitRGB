@@ -303,3 +303,130 @@ fn single_light_zones_are_one_named_row() {
     );
     assert!(l.keys.iter().all(|k| k.y == 0.));
 }
+
+const SHAPES: &str = include_str!("../../../fixtures/zone-shapes.controllers.json");
+
+fn shapes(name: &str) -> Device {
+    let (id, c) = MockBackend::parse_devices(SHAPES)
+        .unwrap()
+        .into_iter()
+        .find(|(_, c)| c.name == name)
+        .unwrap();
+    Device::new(id, c)
+}
+
+fn block<'a>(
+    l: &'a promitrgb_core::layout::DeviceLayout,
+    caption: &str,
+) -> &'a promitrgb_core::layout::Block {
+    l.blocks.iter().find(|b| b.caption == caption).unwrap()
+}
+
+fn close(a: f32, b: f32) -> bool {
+    (a - b).abs() < 1e-4
+}
+
+#[test]
+fn every_strip_shape_gets_a_block() {
+    let d = shapes("PromitRGB Test Strip Controller");
+    let l = layout_for(&d, PhysicalLayout::Ansi);
+    assert_eq!(l.source, "LED strip");
+    assert_eq!(l.keys.len(), d.controller.leds.len());
+    // The fixed empty port has nothing to show; the empty resizable channel stays.
+    let captions: Vec<&str> = l.blocks.iter().map(|b| b.caption.as_str()).collect();
+    assert_eq!(
+        captions,
+        [
+            "Status light",
+            "Short strip",
+            "Long strip",
+            "Fan ring",
+            "Segmented bar",
+            "Channel 1",
+            "Channel 2"
+        ]
+    );
+    // Blocks know their zone, which differs from the block index after a skipped zone.
+    assert_eq!(block(&l, "Channel 2").zone, 6);
+    assert!(block(&l, "Channel 2").keys.is_empty());
+    // 45 LEDs wrap to 20 + 20 + 5.
+    let long = block(&l, "Long strip");
+    assert_eq!(long.w, 20.);
+    assert!(close(long.h, 3. + CAPTION_HEIGHT));
+    let short = block(&l, "Short strip");
+    assert_eq!(short.w, 8.);
+    assert!(close(short.h, 1. + CAPTION_HEIGHT));
+    // Showing one block at a time keeps it within the wrap width.
+    for i in 0..l.blocks.len() {
+        assert!(l.block_only(i).width <= 20.);
+    }
+}
+
+#[test]
+fn ring_and_segmented_zones_list_their_parts() {
+    let d = shapes("PromitRGB Test Strip Controller");
+    let zone = |name: &str| d.controller.zones.iter().position(|z| z.name == name);
+    let starts = d.controller.zone_start_indices();
+    let ring = zone("Fan ring").unwrap();
+    assert_eq!(
+        d.segments(Some(ring)),
+        vec![
+            ("Top half".to_string(), starts[ring]..starts[ring] + 8),
+            (
+                "Bottom half".to_string(),
+                starts[ring] + 8..starts[ring] + 16
+            ),
+        ]
+    );
+    let bar = zone("Segmented bar").unwrap();
+    let names: Vec<String> = d.segments(Some(bar)).into_iter().map(|s| s.0).collect();
+    assert_eq!(names, ["Left", "Middle", "Right"]);
+}
+
+#[test]
+fn resizable_zones_are_marked() {
+    let d = shapes("PromitRGB Test Strip Controller");
+    let resizable: Vec<&str> = (0..d.controller.zones.len())
+        .filter(|&z| d.controller.zone_resizable(z))
+        .map(|z| d.controller.zones[z].name.as_str())
+        .collect();
+    assert_eq!(resizable, ["Channel 1", "Channel 2"]);
+    // Growing the empty channel adds LEDs at its place in the list.
+    let mut c = d.controller.clone();
+    let before = c.leds.len();
+    assert!(c.resize_zone(6, 5));
+    assert_eq!(c.leds.len(), before + 5);
+    assert_eq!(c.colors.len(), c.leds.len());
+    let start = c.zone_start_indices()[6];
+    assert_eq!(c.leds[start].name, "Channel 2, LED 1");
+    // Out of range or fixed: nothing happens.
+    assert!(!c.resize_zone(6, 61));
+    assert!(!c.resize_zone(1, 3));
+}
+
+#[test]
+fn a_matrix_device_wraps_its_other_zones() {
+    let d = shapes("PromitRGB Test Panel");
+    let l = layout_for(&d, PhysicalLayout::Ansi);
+    assert_eq!(l.source, "matrix map");
+    assert_eq!(l.keys.len(), d.controller.leds.len());
+    let panel = block(&l, "Panel");
+    assert_eq!(panel.keys.len(), 22);
+    assert_eq!((panel.w, panel.h - CAPTION_HEIGHT), (6., 4.));
+    let edge = block(&l, "Edge strip");
+    assert_eq!(edge.w, 20.);
+    assert!(close(edge.h, 2. + CAPTION_HEIGHT));
+}
+
+#[test]
+fn generic_led_names_are_shortened_to_their_number() {
+    use promitrgb_core::layout::short_label;
+    assert_eq!(short_label("LED 12"), "12");
+    assert_eq!(short_label("Panel, LED 3"), "3");
+    assert_eq!(short_label("Addressable Header 1, LED 40"), "40");
+    // Anything else is left alone.
+    assert_eq!(short_label("Logo"), "Logo");
+    assert_eq!(short_label("Panel, LED strip"), "Panel, LED strip");
+    let l = layout_for(&shapes("PromitRGB Test Panel"), PhysicalLayout::Ansi);
+    assert_eq!(l.keys[0].label, "1");
+}
