@@ -4,6 +4,11 @@ A desktop app for controlling RGB lighting, built in Rust with [GPUI](https://ww
 
 PromitRGB is primarily written by AI (Anthropic's Claude), directed and reviewed by Promit Roy.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshot-dark.png">
+  <img alt="PromitRGB editing the lighting of a Logitech G815 keyboard" src="docs/images/screenshot-light.png">
+</picture>
+
 ## Status
 
 Early development. See [PROGRESS.md](PROGRESS.md) for what works today.
