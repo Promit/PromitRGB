@@ -1,11 +1,12 @@
 //! Backends: where devices come from and where changes go.
 //!
-//! The UI talks to a backend through a [`BackendHandle`]: it sends [`Command`]s and polls
-//! [`BackendEvent`]s. Each backend runs on its own thread, so the UI never blocks on the
+//! The UI talks to a backend through a [`BackendHandle`]: it sends [`Command`]s and reads
+//! [`BackendEvent`]s when the handle's waker tells it some have arrived. Each backend runs on its own thread, so the UI never blocks on the
 //! network. [`MockBackend`] serves devices from JSON (tests, demos, UI work without
 //! hardware); the live backend (in `live.rs`) talks to an OpenRGB server.
 
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -165,11 +166,20 @@ impl PauseError {
 }
 
 /// The UI's end of a running backend.
-#[derive(Debug)]
 pub struct BackendHandle {
     tx: Sender<Command>,
     rx: Receiver<BackendEvent>,
+    waker: Waker,
     thread: Option<JoinHandle<()>>,
+}
+
+/// Called after each event is queued, from a backend thread.
+type Waker = Arc<Mutex<Option<Box<dyn Fn() + Send>>>>;
+
+impl std::fmt::Debug for BackendHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BackendHandle").finish_non_exhaustive()
+    }
 }
 
 impl BackendHandle {
@@ -179,16 +189,42 @@ impl BackendHandle {
         worker: impl FnOnce(Receiver<Command>, Sender<BackendEvent>) + Send + 'static,
     ) -> Self {
         let (tx, cmd_rx) = mpsc::channel();
+        let (worker_tx, worker_rx) = mpsc::channel::<BackendEvent>();
         let (ev_tx, rx) = mpsc::channel();
         let thread = std::thread::Builder::new()
             .name(name.into())
-            .spawn(move || worker(cmd_rx, ev_tx))
+            .spawn(move || worker(cmd_rx, worker_tx))
             .expect("spawn backend thread");
+        // Passes events on and wakes the UI. It blocks while there are none, and ends when
+        // the worker's senders are gone.
+        let waker: Waker = Arc::default();
+        let wake = waker.clone();
+        std::thread::Builder::new()
+            .name(format!("{name} events"))
+            .spawn(move || {
+                for ev in worker_rx {
+                    if ev_tx.send(ev).is_err() {
+                        break;
+                    }
+                    if let Some(w) = wake.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+                        w();
+                    }
+                }
+            })
+            .expect("spawn backend event thread");
         Self {
             tx,
             rx,
+            waker,
             thread: Some(thread),
         }
+    }
+
+    /// Calls `wake` (on a backend thread) whenever an event arrives, and once now for any
+    /// already waiting. Replaces an earlier waker.
+    pub fn set_waker(&self, wake: impl Fn() + Send + 'static) {
+        wake();
+        *self.waker.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(wake));
     }
 
     pub fn send(&self, cmd: Command) {

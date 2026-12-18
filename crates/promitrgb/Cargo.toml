@@ -13,6 +13,7 @@ gpui-kit = "1.0.0"
 promitrgb-core = { workspace = true }
 orgb-proto = { workspace = true }
 log = { workspace = true }
+async-channel = "2"
 
 [lints]
 workspace = true

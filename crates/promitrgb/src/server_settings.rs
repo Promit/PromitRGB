@@ -68,7 +68,7 @@ impl PromitApp {
         if !self.live {
             return;
         }
-        self.flush_device_files(true);
+        self.flush_device_files();
         // Dropping the handle joins the worker, which stops a server we started.
         self.backend.take();
         self.store = DeviceStore::default();

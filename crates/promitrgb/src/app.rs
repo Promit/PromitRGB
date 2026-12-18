@@ -81,8 +81,6 @@ pub fn key_bindings() -> Vec<KeyBinding> {
 
 pub const KEY_CONTEXT: &str = "PromitRGB";
 
-/// How often backend events are picked up.
-const POLL_INTERVAL: Duration = Duration::from_millis(16);
 /// How often the shown device's own settings (DPI, polling rate) are read again, while
 /// the window is active. Its buttons can change them without telling anyone.
 const DEVICE_SETTINGS_INTERVAL: Duration = Duration::from_secs(2);
@@ -119,7 +117,8 @@ pub struct PromitApp {
     _appearance: Option<Subscription>,
     /// Devices whose file has changes not yet written.
     pub unsaved_files: HashSet<DeviceKey>,
-    pub last_file_save: Instant,
+    /// Asks for a save of `unsaved_files` after [`crate::presets::SAVE_INTERVAL`].
+    pub save_soon: async_channel::Sender<()>,
     /// Device ids (this connection) whose saved lighting has been re-applied.
     pub reapplied: HashSet<u32>,
     /// The preset being renamed, and the field for its new name.
@@ -188,14 +187,31 @@ impl PromitApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        // The backend wakes this when events arrive; a full channel means a wake is
+        // already pending, so a burst of events is read in one go.
+        let (wake, woken) = async_channel::bounded::<()>(1);
+        backend.set_waker(move || {
+            let _ = wake.try_send(());
+        });
         let poll = cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor().timer(POLL_INTERVAL).await;
+            while woken.recv().await.is_ok() {
                 if this.update(cx, |app, cx| app.poll_backend(cx)).is_err() {
                     break;
                 }
             }
         });
+        let (save_soon, save_asked) = async_channel::bounded::<()>(1);
+        cx.spawn(async move |this, cx| {
+            while save_asked.recv().await.is_ok() {
+                cx.background_executor()
+                    .timer(crate::presets::SAVE_INTERVAL)
+                    .await;
+                if this.update(cx, |app, _| app.flush_device_files()).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
         cx.spawn_in(window, async move |this, cx| {
             loop {
                 cx.background_executor()
@@ -218,7 +234,7 @@ impl PromitApp {
             }
         });
         let quit = cx.on_app_quit(|app, _| {
-            app.flush_device_files(true);
+            app.flush_device_files();
             // Joins the backend thread, which stops an OpenRGB server PromitRGB started.
             app.backend.take();
             async {}
@@ -311,7 +327,7 @@ impl PromitApp {
             mode_color_index: 0,
             speed_synced: None,
             unsaved_files: HashSet::new(),
-            last_file_save: Instant::now(),
+            save_soon,
             reapplied: HashSet::new(),
             renaming: None,
             rename_input,
@@ -390,7 +406,6 @@ impl PromitApp {
         if changed && matches!(self.store.status, ConnectionStatus::Connected { .. }) {
             self.reapply_on_connect();
         }
-        self.flush_device_files(false);
         if changed {
             // Keep a selection (a paused device stays selectable); otherwise select the
             // first device.

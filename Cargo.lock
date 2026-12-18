@@ -5196,6 +5196,7 @@ dependencies = [
 name = "promitrgb"
 version = "0.1.0"
 dependencies = [
+ "async-channel",
  "gpui-kit",
  "log",
  "orgb-proto",

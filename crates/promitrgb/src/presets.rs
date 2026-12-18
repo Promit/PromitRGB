@@ -1,7 +1,7 @@
 //! Presets for the shown device, the working state kept between runs, and re-applying a
 //! device's lighting when it connects.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use gpui_kit::*;
 use promitrgb_core::backend::Command;
@@ -17,7 +17,7 @@ use promitrgb_core::settings::config_dir;
 use crate::app::PromitApp;
 
 /// Device files are written at most this often while editing.
-const SAVE_INTERVAL: Duration = Duration::from_millis(500);
+pub(crate) const SAVE_INTERVAL: Duration = Duration::from_millis(500);
 
 impl PromitApp {
     /// The working state of a device: its active mode and edited layer stack.
@@ -57,14 +57,14 @@ impl PromitApp {
         f.lighting.update_groups(&state.lighting);
         f.lighting.current = Some(state);
         self.unsaved_files.insert(key);
+        // Saved after SAVE_INTERVAL by the task in PromitApp::new, so a drag of edits is
+        // one write.
+        let _ = self.save_soon.try_send(());
     }
 
-    /// Writes device files with pending changes (at most every [`SAVE_INTERVAL`], or now
-    /// with `force`).
-    pub fn flush_device_files(&mut self, force: bool) {
-        if self.unsaved_files.is_empty()
-            || (!force && self.last_file_save.elapsed() < SAVE_INTERVAL)
-        {
+    /// Writes device files with pending changes now.
+    pub fn flush_device_files(&mut self) {
+        if self.unsaved_files.is_empty() {
             return;
         }
         for key in std::mem::take(&mut self.unsaved_files) {
@@ -74,7 +74,6 @@ impl PromitApp {
                 log::warn!("couldn't save device file: {e}");
             }
         }
-        self.last_file_save = Instant::now();
     }
 
     /// Puts a saved state on a device: its mode, and its colours in per-key modes.
@@ -205,7 +204,7 @@ impl PromitApp {
         };
         f.lighting.save_preset(&name, state);
         self.note_working_state();
-        self.flush_device_files(true);
+        self.flush_device_files();
         cx.notify();
     }
 
@@ -221,7 +220,7 @@ impl PromitApp {
         let name = f.lighting.next_preset_name();
         f.lighting.save_preset(&name, state);
         self.note_working_state();
-        self.flush_device_files(true);
+        self.flush_device_files();
         self.start_rename(name, window, cx);
     }
 
@@ -231,7 +230,7 @@ impl PromitApp {
         };
         self.device_file(&key).lighting.delete_preset(name);
         self.unsaved_files.insert(key);
-        self.flush_device_files(true);
+        self.flush_device_files();
         cx.notify();
     }
 
@@ -284,7 +283,7 @@ impl PromitApp {
             Renaming::Preset(from) => {
                 if to != from && self.device_file(&key).lighting.rename_preset(&from, &to) {
                     self.unsaved_files.insert(key);
-                    self.flush_device_files(true);
+                    self.flush_device_files();
                 }
             }
             Renaming::Group(id) => {
@@ -465,7 +464,7 @@ impl PromitApp {
         {
             self.switch_preset(&name, window, cx);
         }
-        self.flush_device_files(true);
+        self.flush_device_files();
         cx.notify();
 
         if failed.is_empty() && notes.is_empty() {

@@ -198,3 +198,25 @@ fn coalesce_keeps_the_last_value_of_a_device_setting() {
         ]
     );
 }
+
+#[test]
+fn the_waker_is_called_when_events_arrive() {
+    let backend = MockBackend::spawn(vec![(0, g815())]);
+    let (tx, rx) = std::sync::mpsc::channel();
+    backend.set_waker(move || {
+        let _ = tx.send(());
+    });
+    // Once at once, for anything already queued.
+    rx.recv_timeout(Duration::from_secs(1)).unwrap();
+    let mut seen = backend.drain();
+    while !seen.iter().any(|e| matches!(e, BackendEvent::Devices(_))) {
+        rx.recv_timeout(Duration::from_secs(2))
+            .expect("woken for each event");
+        seen.extend(backend.drain());
+    }
+    // A command's reply wakes it again.
+    while rx.try_recv().is_ok() {}
+    backend.send(Command::Refresh);
+    rx.recv_timeout(Duration::from_secs(2))
+        .expect("woken by the reply");
+}
