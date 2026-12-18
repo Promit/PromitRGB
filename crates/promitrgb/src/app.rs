@@ -244,9 +244,9 @@ impl PromitApp {
             _ => {}
         });
         let driver_search = cx.new(|cx| InputState::new(window, cx).placeholder("Search drivers"));
-        let driver_search_sub = cx.subscribe(&driver_search, |_, _, ev: &InputEvent, cx| {
+        let driver_search_sub = cx.subscribe(&driver_search, |app, _, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::Change) {
-                cx.notify();
+                app.driver_search_changed(cx);
             }
         });
         let setting_input = cx.new(|cx| InputState::new(window, cx));

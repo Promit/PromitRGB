@@ -1,16 +1,21 @@
 //! The Settings page's Drivers section: OpenRGB's detectors with on/off switches.
 //!
-//! OpenRGB has about two thousand, so the list shows the ones that are on unless asked
-//! for all, narrows by a search, and draws at most [`MAX_ROWS`] at once. Switches only
-//! change the list here; "Apply and rescan" sends them all at once, so OpenRGB rescans
-//! once however many were changed.
+//! OpenRGB has about two thousand, grouped by brand in a box of their own that scrolls
+//! (only the rows in view are drawn). It shows the ones that are on unless asked for
+//! all, with brands closed in that view; a search matches driver and brand names and
+//! opens the brands it finds. Switches only change the list here; "Apply and rescan"
+//! sends them all at once, so OpenRGB rescans once however many were changed.
+
+use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonGroup, ButtonVariants as _};
 use gpui_kit::component::input::Input;
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, h_flex, v_flex,
 };
+use gpui_kit::component::{Icon, IconName};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use promitrgb_core::backend::{ConnectionStatus, Driver};
@@ -19,8 +24,25 @@ use super::style::size;
 use super::widgets::heading;
 use crate::app::PromitApp;
 
-/// Most rows drawn at once; the search narrows the rest down.
-const MAX_ROWS: usize = 100;
+/// Height of a brand or driver row (the list needs one height for all).
+const ROW_HEIGHT: Pixels = px(28.);
+/// The box grows with its rows up to this, then scrolls.
+const LIST_MAX_HEIGHT: Pixels = px(380.);
+
+/// One row of the list.
+enum Row {
+    Brand {
+        name: String,
+        open: bool,
+        on: usize,
+        total: usize,
+    },
+    Driver {
+        name: String,
+        on: bool,
+        changed: bool,
+    },
+}
 
 pub fn section(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoElement {
     let theme = cx.theme().clone();
@@ -56,17 +78,47 @@ fn driver_list(app: &PromitApp, list: &[Driver], cx: &mut Context<PromitApp>) ->
     let theme = cx.theme().clone();
     let state = &app.drivers;
     let on_count = list.iter().filter(|d| state.is_on(d)).count();
-    let query = app.driver_search.read(cx).value().to_lowercase();
-    let searching = !query.trim().is_empty();
-    let shown: Vec<&Driver> = list
-        .iter()
-        .filter(|d| {
-            // A changed switch stays in view until applied, even in the "on" list.
-            (state.show_all || searching || state.is_on(d) || state.edits.contains_key(&d.name))
-                && (!searching || d.name.to_lowercase().contains(query.trim()))
-        })
-        .collect();
-    let more = shown.len().saturating_sub(MAX_ROWS);
+    let query = app.driver_search.read(cx).value().trim().to_lowercase();
+    let searching = !query.is_empty();
+
+    let mut rows: Vec<Row> = Vec::new();
+    for brand in &state.brands {
+        let brand_matches = searching && brand.name.to_lowercase().contains(&query);
+        let shown: Vec<&Driver> = brand
+            .drivers
+            .iter()
+            .map(|&i| &list[i])
+            .filter(|d| {
+                // A changed switch stays in view until applied, even in the "on" list.
+                let in_view = state.show_all
+                    || searching
+                    || state.is_on(d)
+                    || state.edits.contains_key(&d.name);
+                in_view && (!searching || brand_matches || d.name.to_lowercase().contains(&query))
+            })
+            .collect();
+        if shown.is_empty() {
+            continue;
+        }
+        let open = state.is_open(&brand.name, searching);
+        rows.push(Row::Brand {
+            name: brand.name.clone(),
+            open,
+            on: brand
+                .drivers
+                .iter()
+                .filter(|&&i| state.is_on(&list[i]))
+                .count(),
+            total: brand.drivers.len(),
+        });
+        if open {
+            rows.extend(shown.into_iter().map(|d| Row::Driver {
+                name: d.name.clone(),
+                on: state.is_on(d),
+                changed: state.edits.contains_key(&d.name),
+            }));
+        }
+    }
 
     let filter = ButtonGroup::new("driver-filter")
         .outline()
@@ -83,58 +135,6 @@ fn driver_list(app: &PromitApp, list: &[Driver], cx: &mut Context<PromitApp>) ->
                 .selected(state.show_all)
                 .on_click(cx.listener(|app, _, _, cx| app.show_all_drivers(true, cx))),
         );
-
-    let mut rows = v_flex().gap_1();
-    for (i, d) in shown.iter().take(MAX_ROWS).enumerate() {
-        let name = d.name.clone();
-        let this = cx.entity().downgrade();
-        let changed = state.edits.contains_key(&d.name);
-        rows = rows.child(
-            h_flex()
-                .gap_2()
-                .items_center()
-                .child(
-                    Switch::new(("driver", i))
-                        .small()
-                        .checked(state.is_on(d))
-                        .disabled(state.busy)
-                        .on_click(move |on: &bool, _, cx| {
-                            let on = *on;
-                            this.update(cx, |app, cx| app.toggle_driver(&name, on, cx))
-                                .ok();
-                        }),
-                )
-                .child(div().text_sm().child(d.name.clone()))
-                .when(changed, |r| {
-                    r.child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child("changed"),
-                    )
-                }),
-        );
-    }
-    if shown.is_empty() {
-        rows = rows.child(
-            div()
-                .text_sm()
-                .text_color(theme.muted_foreground)
-                .child(if searching {
-                    "No driver matches."
-                } else {
-                    "No drivers are on."
-                }),
-        );
-    }
-    if more > 0 {
-        rows = rows.child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(format!("{more} more. Search to narrow the list down.")),
-        );
-    }
 
     let pending = state.edits.len();
     let actions = (pending > 0 || state.busy).then(|| {
@@ -172,6 +172,39 @@ fn driver_list(app: &PromitApp, list: &[Driver], cx: &mut Context<PromitApp>) ->
             )
     });
 
+    let content: AnyElement = if rows.is_empty() {
+        div()
+            .p_2()
+            .text_sm()
+            .text_color(theme.muted_foreground)
+            .child(if searching {
+                "No driver matches."
+            } else {
+                "No drivers are on."
+            })
+            .into_any_element()
+    } else {
+        let height = (ROW_HEIGHT * rows.len() as f32 + px(8.)).min(LIST_MAX_HEIGHT);
+        let rows = Rc::new(rows);
+        let busy = state.busy;
+        let this = cx.entity().downgrade();
+        div()
+            .relative()
+            .h(height)
+            .child(
+                uniform_list("drivers", rows.len(), move |range, _, cx| {
+                    range
+                        .map(|ix| row(ix, &rows[ix], busy, this.clone(), cx))
+                        .collect::<Vec<_>>()
+                })
+                .track_scroll(&state.scroll)
+                .size_full()
+                .py_1(),
+            )
+            .vertical_scrollbar(&state.scroll)
+            .into_any_element()
+    };
+
     v_flex()
         .gap(size::SMALL_GAP)
         .child(
@@ -186,5 +219,91 @@ fn driver_list(app: &PromitApp, list: &[Driver], cx: &mut Context<PromitApp>) ->
                 .child(filter),
         )
         .children(actions)
-        .child(rows)
+        .child(
+            div()
+                .border_1()
+                .border_color(theme.border)
+                .rounded(theme.radius)
+                .bg(theme.background)
+                .child(content),
+        )
+}
+
+fn row(ix: usize, row: &Row, busy: bool, this: WeakEntity<PromitApp>, cx: &mut App) -> AnyElement {
+    let theme = cx.theme();
+    let base = h_flex()
+        .w_full()
+        .h(ROW_HEIGHT)
+        .px_2()
+        .gap_2()
+        .items_center();
+    match row {
+        Row::Brand {
+            name,
+            open,
+            on,
+            total,
+        } => {
+            let brand = name.clone();
+            let count = if *on > 0 {
+                format!("{on} of {total} on")
+            } else {
+                total.to_string()
+            };
+            base.id(("driver-brand", ix))
+                .cursor_pointer()
+                .rounded(theme.radius)
+                .hover(|s| s.bg(theme.secondary))
+                .child(
+                    Icon::new(if *open {
+                        IconName::ChevronDown
+                    } else {
+                        IconName::ChevronRight
+                    })
+                    .small()
+                    .text_color(theme.muted_foreground),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(name.clone()),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(count),
+                )
+                .on_click(move |_, _, cx| {
+                    this.update(cx, |app, cx| app.toggle_brand(&brand, cx)).ok();
+                })
+                .into_any_element()
+        }
+        Row::Driver { name, on, changed } => {
+            let driver = name.clone();
+            base.pl(px(30.))
+                .child(
+                    Switch::new(("driver", ix))
+                        .small()
+                        .checked(*on)
+                        .disabled(busy)
+                        .on_click(move |on: &bool, _, cx| {
+                            let on = *on;
+                            this.update(cx, |app, cx| app.toggle_driver(&driver, on, cx))
+                                .ok();
+                        }),
+                )
+                .child(div().text_sm().truncate().child(name.clone()))
+                .when(*changed, |r| {
+                    r.child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child("changed"),
+                    )
+                })
+                .into_any_element()
+        }
+    }
 }

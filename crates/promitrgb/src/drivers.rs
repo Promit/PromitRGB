@@ -4,10 +4,11 @@
 //! side: the list as the server last reported it, the switches changed but not yet
 //! applied, and whether an apply (a save and a rescan) is in flight.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use gpui_kit::*;
 use promitrgb_core::backend::{BackendEvent, Command, Driver};
+use promitrgb_core::drivers::{Brand, by_brand};
 
 use crate::app::PromitApp;
 
@@ -21,9 +22,22 @@ pub struct DriverState {
     pub busy: bool,
     /// Show every driver, not just the ones that are on.
     pub show_all: bool,
+    /// The list grouped by brand, made when the list arrives.
+    pub brands: Vec<Brand>,
+    /// Brands opened or closed by hand, against how the view shows them: open when
+    /// searching or showing the ones that are on, closed when showing all. Forgotten
+    /// when the view or the search changes.
+    pub toggled: BTreeSet<String>,
+    pub scroll: UniformListScrollHandle,
 }
 
 impl DriverState {
+    /// Whether a brand's drivers are shown, in the current view.
+    pub fn is_open(&self, brand: &str, searching: bool) -> bool {
+        let open_by_default = searching || !self.show_all;
+        open_by_default != self.toggled.contains(brand)
+    }
+
     /// Whether `driver` is on, counting changes not applied yet.
     pub fn is_on(&self, driver: &Driver) -> bool {
         self.edits
@@ -52,6 +66,10 @@ impl PromitApp {
                 .edits
                 .retain(|name, on| list.iter().any(|d| &d.name == name && d.enabled != *on));
         }
+        self.drivers.brands = match result {
+            Ok(list) => by_brand(list),
+            Err(_) => Vec::new(),
+        };
         self.drivers.list = Some(result.clone());
         true
     }
@@ -101,7 +119,25 @@ impl PromitApp {
     }
 
     pub fn show_all_drivers(&mut self, all: bool, cx: &mut Context<Self>) {
-        self.drivers.show_all = all;
+        if self.drivers.show_all != all {
+            self.drivers.show_all = all;
+            self.drivers.toggled.clear();
+            self.drivers.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        }
+        cx.notify();
+    }
+
+    pub fn toggle_brand(&mut self, brand: &str, cx: &mut Context<Self>) {
+        if !self.drivers.toggled.remove(brand) {
+            self.drivers.toggled.insert(brand.to_string());
+        }
+        cx.notify();
+    }
+
+    /// The search changed: brands go back to how the view shows them, from the top.
+    pub fn driver_search_changed(&mut self, cx: &mut Context<Self>) {
+        self.drivers.toggled.clear();
+        self.drivers.scroll.scroll_to_item(0, ScrollStrategy::Top);
         cx.notify();
     }
 }
