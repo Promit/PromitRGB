@@ -1,11 +1,14 @@
 //! PromitRGB: a desktop app for RGB lighting, built on OpenRGB's SDK.
 //!
-//! Usage: `promitrgb [--mock [controllers.json]]`
+//! Usage: `promitrgb [--mock [controllers.json]] [--new-instance]`
 //!
 //! Normally PromitRGB connects to the OpenRGB server at the address in settings, starting
 //! OpenRGB if none is running. `--mock` serves devices from a `promitrgb-dump`
-//! controllers file instead (with no file, a built-in Logitech G815), for trying the UI
+//! controllers file instead (with no file, built-in demo devices), for trying the UI
 //! without hardware.
+//!
+//! Only one live PromitRGB runs per user: launching it again shows the running one.
+//! `--new-instance` starts another anyway.
 
 // No console window on Windows release builds.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
@@ -16,13 +19,16 @@ mod device_settings;
 mod drag_select;
 mod drivers;
 mod editing;
+mod instance;
 mod layout_files;
 mod modes;
 mod pausing;
 mod presets;
 mod server_settings;
+mod shell;
 mod theme;
 mod tools;
+mod tray;
 mod ui;
 mod zone_size;
 
@@ -59,6 +65,12 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let settings = Settings::load(&config_dir());
     let live = !args.iter().any(|a| a == "--mock");
+    // One live PromitRGB at a time: a second launch shows the first one's window. Demo
+    // runs, and runs asked for with --new-instance, stand alone.
+    let single = live && !args.iter().any(|a| a == "--new-instance");
+    if single && instance::tell_running() {
+        return;
+    }
     let backend = match args.iter().position(|a| a == "--mock") {
         Some(i) => mock_backend(
             args.get(i + 1)
@@ -68,43 +80,14 @@ fn main() {
         None => LiveBackend::spawn(settings.clone()),
     };
 
-    application().with_assets(assets::Assets).run(move |cx| {
+    let app = application().with_assets(assets::Assets);
+    // macOS: clicking the Dock icon with no window open.
+    app.on_reopen(shell::show);
+    app.run(move |cx| {
         init(cx);
         theme::init(cx, &settings);
         cx.bind_keys(app::key_bindings());
-        // Closing the window quits (and quitting stops a server we started).
-        cx.on_window_closed(|cx, _| {
-            if cx.windows().is_empty() {
-                cx.quit();
-            }
-        })
-        .detach();
-        let bounds = Bounds::centered(
-            None,
-            size(
-                ui::style::size::WINDOW_WIDTH,
-                ui::style::size::WINDOW_HEIGHT,
-            ),
-            cx,
-        );
-        // We draw our own title bar so it follows the theme (VS Code does the same).
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            window_min_size: Some(size(
-                ui::style::size::WINDOW_MIN_WIDTH,
-                ui::style::size::WINDOW_MIN_HEIGHT,
-            )),
-            // Named from the start, before the first render sets the full title.
-            titlebar: Some(TitlebarOptions {
-                title: Some("PromitRGB".into()),
-                ..component::TitleBar::title_bar_options()
-            }),
-            ..component::TitleBar::window_options()
-        };
-        open_window(options, cx, move |window, cx| {
-            cx.new(|cx| app::PromitApp::new(settings, backend, live, window, cx))
-        })
-        .detach_and_log_err(cx);
+        shell::start(settings, backend, live, single, cx);
     });
 }
 

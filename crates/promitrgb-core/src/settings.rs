@@ -52,6 +52,9 @@ pub struct Settings {
     pub sidebar_width: Option<u32>,
     /// Devices the user paused, in the order they were paused.
     pub paused_devices: Vec<PausedDevice>,
+    /// Closing the window leaves PromitRGB running in the system tray (when there is
+    /// one), rather than quitting.
+    pub close_to_tray: bool,
 }
 
 impl Default for Settings {
@@ -67,6 +70,7 @@ impl Default for Settings {
             physical_layouts: BTreeMap::new(),
             sidebar_width: None,
             paused_devices: Vec::new(),
+            close_to_tray: true,
         }
     }
 }

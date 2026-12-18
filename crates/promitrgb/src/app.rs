@@ -179,39 +179,27 @@ pub struct PromitApp {
     _speed: Subscription,
 }
 
-impl PromitApp {
-    pub fn new(
-        settings: Settings,
-        backend: BackendHandle,
-        live: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        // The backend wakes this when events arrive; a full channel means a wake is
-        // already pending, so a burst of events is read in one go.
-        let (wake, woken) = async_channel::bounded::<()>(1);
-        backend.set_waker(move || {
-            let _ = wake.try_send(());
-        });
-        let poll = cx.spawn(async move |this, cx| {
-            while woken.recv().await.is_ok() {
-                if this.update(cx, |app, cx| app.poll_backend(cx)).is_err() {
-                    break;
-                }
-            }
-        });
-        let (save_soon, save_asked) = async_channel::bounded::<()>(1);
-        cx.spawn(async move |this, cx| {
-            while save_asked.recv().await.is_ok() {
-                cx.background_executor()
-                    .timer(crate::presets::SAVE_INTERVAL)
-                    .await;
-                if this.update(cx, |app, _| app.flush_device_files()).is_err() {
-                    break;
-                }
-            }
-        })
-        .detach();
+/// What [`PromitApp`] holds per window: made again when a window opens.
+struct WindowParts {
+    appearance: Subscription,
+    picker: Entity<crate::ui::color_field::ColorField>,
+    picker_sub: Subscription,
+    speed: Entity<SliderState>,
+    speed_sub: Subscription,
+    rename_input: Entity<InputState>,
+    rename_sub: Subscription,
+    driver_search: Entity<InputState>,
+    driver_search_sub: Subscription,
+    setting_input: Entity<InputState>,
+    setting_input_sub: Subscription,
+    zone_size_input: Entity<InputState>,
+    zone_size_sub: Subscription,
+    address_input: Entity<InputState>,
+    path_input: Entity<InputState>,
+}
+
+impl WindowParts {
+    fn new(settings: &Settings, window: &mut Window, cx: &mut Context<PromitApp>) -> Self {
         cx.spawn_in(window, async move |this, cx| {
             loop {
                 cx.background_executor()
@@ -232,12 +220,6 @@ impl PromitApp {
             if app.settings.theme == ThemeChoice::System {
                 crate::theme::apply(&app.settings, Some(window), cx);
             }
-        });
-        let quit = cx.on_app_quit(|app, _| {
-            app.flush_device_files();
-            // Joins the backend thread, which stops an OpenRGB server PromitRGB started.
-            app.backend.take();
-            async {}
         });
         let picker = cx.new(|cx| crate::ui::color_field::ColorField::new(window, cx));
         let picker_sub = cx.subscribe_in(
@@ -306,6 +288,82 @@ impl PromitApp {
                         .unwrap_or_default(),
                 )
         });
+        Self {
+            appearance,
+            picker,
+            picker_sub,
+            speed,
+            speed_sub,
+            rename_input,
+            rename_sub,
+            driver_search,
+            driver_search_sub,
+            setting_input,
+            setting_input_sub,
+            zone_size_input,
+            zone_size_sub,
+            address_input,
+            path_input,
+        }
+    }
+}
+
+impl PromitApp {
+    pub fn new(
+        settings: Settings,
+        backend: BackendHandle,
+        live: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        // The backend wakes this when events arrive; a full channel means a wake is
+        // already pending, so a burst of events is read in one go.
+        let (wake, woken) = async_channel::bounded::<()>(1);
+        backend.set_waker(move || {
+            let _ = wake.try_send(());
+        });
+        let poll = cx.spawn(async move |this, cx| {
+            while woken.recv().await.is_ok() {
+                if this.update(cx, |app, cx| app.poll_backend(cx)).is_err() {
+                    break;
+                }
+            }
+        });
+        let (save_soon, save_asked) = async_channel::bounded::<()>(1);
+        cx.spawn(async move |this, cx| {
+            while save_asked.recv().await.is_ok() {
+                cx.background_executor()
+                    .timer(crate::presets::SAVE_INTERVAL)
+                    .await;
+                if this.update(cx, |app, _| app.flush_device_files()).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+        let quit = cx.on_app_quit(|app, _| {
+            app.flush_device_files();
+            // Joins the backend thread, which stops an OpenRGB server PromitRGB started.
+            app.backend.take();
+            async {}
+        });
+        let WindowParts {
+            appearance,
+            picker,
+            picker_sub,
+            speed,
+            speed_sub,
+            rename_input,
+            rename_sub,
+            driver_search,
+            driver_search_sub,
+            setting_input,
+            setting_input_sub,
+            zone_size_input,
+            zone_size_sub,
+            address_input,
+            path_input,
+        } = WindowParts::new(&settings, window, cx);
         let running_launch_server = settings.launch_server;
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
@@ -370,6 +428,58 @@ impl PromitApp {
             _appearance: Some(appearance),
             _quit: quit,
         }
+    }
+
+    /// Gives the app a new window, after the last one was closed (the app kept running in
+    /// the tray). Device state and selection carry over; what belongs to a window (inputs,
+    /// picker, a drag in progress) starts fresh.
+    pub fn attach_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let WindowParts {
+            appearance,
+            picker,
+            picker_sub,
+            speed,
+            speed_sub,
+            rename_input,
+            rename_sub,
+            driver_search,
+            driver_search_sub,
+            setting_input,
+            setting_input_sub,
+            zone_size_input,
+            zone_size_sub,
+            address_input,
+            path_input,
+        } = WindowParts::new(&self.settings, window, cx);
+        self._appearance = Some(appearance);
+        self.picker = picker;
+        self._picker = picker_sub;
+        self.speed = speed;
+        self._speed = speed_sub;
+        self.rename_input = rename_input;
+        self._rename = rename_sub;
+        self.driver_search = driver_search;
+        self._driver_search = driver_search_sub;
+        self.setting_input = setting_input;
+        self._setting_input = setting_input_sub;
+        self.zone_size_input = zone_size_input;
+        self._zone_size_input = zone_size_sub;
+        self.address_input = address_input;
+        self.path_input = path_input;
+        self.picker_synced = None;
+        self.speed_synced = None;
+        self.window_title.clear();
+        self.renaming = None;
+        self.setting_edit = None;
+        self.zone_size_target = None;
+        self.drag = None;
+        self.stroke = None;
+        self.paint_hover = None;
+        self.paint_pointer = None;
+        self.sidebar_resizing = false;
+        self.driver_search_changed(cx);
+        window.focus(&self.focus, cx);
+        cx.notify();
     }
 
     fn poll_backend(&mut self, cx: &mut Context<Self>) {

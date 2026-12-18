@@ -27,6 +27,13 @@ impl PromitApp {
         cx.notify();
     }
 
+    /// Whether closing the window leaves PromitRGB in the tray. Saved at once.
+    pub fn set_close_to_tray(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.settings.close_to_tray = on;
+        self.save_settings();
+        cx.notify();
+    }
+
     /// True when the fields differ from the settings in use.
     pub fn server_fields_changed(&self, cx: &App) -> bool {
         let (addr, path) = self.server_fields(cx);

@@ -167,6 +167,7 @@ fn settings_page(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoEleme
                         )),
                 ),
         )
+        .child(window_section(app, cx))
         .child(server_section(app, cx))
         .child(super::drivers::section(app, cx))
         .child(layout_files_section(app, cx))
@@ -194,6 +195,36 @@ fn field_row(label: &'static str, field: impl IntoElement, cx: &App) -> impl Int
                 .child(label),
         )
         .child(div().w(size::SETTINGS_FIELD).child(field))
+}
+
+fn window_section(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoElement {
+    let tray = crate::shell::has_tray(cx);
+    let this = cx.entity().downgrade();
+    v_flex()
+        .gap(size::SMALL_GAP)
+        .child(heading("Window", cx))
+        .child(
+            Checkbox::new("close-to-tray")
+                .checked(tray && app.settings.close_to_tray)
+                .disabled(!tray)
+                .label("Keep running in the tray when the window is closed")
+                .on_click(move |checked: &bool, _, cx| {
+                    let on = *checked;
+                    this.update(cx, |app, cx| app.set_close_to_tray(on, cx))
+                        .ok();
+                }),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .child(if tray {
+                    "Presets are kept on devices while the window is closed. \
+                     Quit from the tray icon's menu."
+                } else {
+                    "No system tray was found, so closing the window quits."
+                }),
+        )
 }
 
 fn server_section(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoElement {

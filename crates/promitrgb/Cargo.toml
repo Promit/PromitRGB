@@ -14,6 +14,13 @@ promitrgb-core = { workspace = true }
 orgb-proto = { workspace = true }
 log = { workspace = true }
 async-channel = "2"
+# Single instance: a local socket (named pipe on Windows).
+interprocess = "2"
+# The tray icon. No GTK on Linux: the ksni backend talks to the tray over D-Bus.
+tray-icon = { version = "0.28", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+tray-icon = { version = "0.28", default-features = false, features = ["ksni"] }
 
 [lints]
 workspace = true
