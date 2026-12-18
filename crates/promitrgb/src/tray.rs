@@ -87,53 +87,76 @@ impl Tray {
 
 const ICON_SIZE: u32 = 32;
 
-/// PromitRGB's mark, drawn rather than loaded: a ring of hues.
-pub fn icon_rgba(size: u32) -> Vec<u8> {
-    let mut out = Vec::with_capacity((size * size * 4) as usize);
-    let c = size as f32 / 2.;
-    let (outer, inner) = (c - 0.5, c * 0.5);
-    for y in 0..size {
-        for x in 0..size {
-            let (dx, dy) = (x as f32 + 0.5 - c, y as f32 + 0.5 - c);
-            let r = (dx * dx + dy * dy).sqrt();
-            // Soft edges: one pixel of falloff inside and out.
-            let alpha = (outer - r + 0.5).clamp(0., 1.) * (r - inner + 0.5).clamp(0., 1.);
-            let hue = (dy.atan2(dx).to_degrees() + 450.) % 360.;
-            let [red, green, blue] = hue_rgb(hue);
-            out.extend_from_slice(&[red, green, blue, (alpha * 255.).round() as u8]);
-        }
-    }
-    out
-}
+/// PromitRGB's mark (`assets/promitrgb.svg`): six lights, red green blue twice over,
+/// around a grey gear.
+pub const MARK_SVG: &[u8] = include_bytes!("../assets/promitrgb.svg");
 
-/// Full saturation and value.
-fn hue_rgb(h: f32) -> [u8; 3] {
-    let f = |n: f32| {
-        let k = (n + h / 60.) % 6.;
-        let v = 1. - (k.min(4. - k).clamp(0., 1.));
-        (v * 255.).round() as u8
-    };
-    [f(5.), f(3.), f(1.)]
+/// The mark as `size` x `size` straight (not premultiplied) RGBA.
+pub fn icon_rgba(size: u32) -> Vec<u8> {
+    let tree = resvg::usvg::Tree::from_data(MARK_SVG, &resvg::usvg::Options::default())
+        .expect("the mark is valid SVG");
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(size, size).expect("non-zero size");
+    let scale = size as f32 / tree.size().width();
+    resvg::render(
+        &tree,
+        resvg::tiny_skia::Transform::from_scale(scale, scale),
+        &mut pixmap.as_mut(),
+    );
+    pixmap
+        .pixels()
+        .iter()
+        .flat_map(|p| {
+            let c = p.demultiply();
+            [c.red(), c.green(), c.blue(), c.alpha()]
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn hues_are_primary_at_their_angles() {
-        assert_eq!(hue_rgb(0.), [255, 0, 0]);
-        assert_eq!(hue_rgb(120.), [0, 255, 0]);
-        assert_eq!(hue_rgb(240.), [0, 0, 255]);
+    fn pixel(px: &[u8], size: u32, x: u32, y: u32) -> [u8; 4] {
+        let i = ((y * size + x) * 4) as usize;
+        [px[i], px[i + 1], px[i + 2], px[i + 3]]
     }
 
     #[test]
-    fn the_icon_is_a_ring() {
-        let px = icon_rgba(ICON_SIZE);
-        assert_eq!(px.len(), (ICON_SIZE * ICON_SIZE * 4) as usize);
-        let alpha = |x: u32, y: u32| px[((y * ICON_SIZE + x) * 4 + 3) as usize];
-        assert_eq!(alpha(16, 16), 0, "hole in the middle");
-        assert_eq!(alpha(0, 0), 0, "corners clear");
-        assert_eq!(alpha(16, 3), 255, "ring is solid");
+    fn the_mark_renders_as_lights_around_a_gear() {
+        let px = icon_rgba(64);
+        assert_eq!(px.len(), 64 * 64 * 4);
+        assert_eq!(pixel(&px, 64, 32, 32)[3], 0, "hole in the middle");
+        assert_eq!(pixel(&px, 64, 0, 0)[3], 0, "corners clear");
+        // The top light and the one opposite are both red.
+        assert_eq!(pixel(&px, 64, 32, 8), [0xe8, 0x3a, 0x3a, 255]);
+        assert_eq!(pixel(&px, 64, 32, 56), [0xe8, 0x3a, 0x3a, 255]);
+        // The gear between the hole and the teeth.
+        assert_eq!(pixel(&px, 64, 40, 32), [0x9a, 0x9a, 0x9a, 255]);
+        // Small sizes work too.
+        assert_eq!(
+            icon_rgba(ICON_SIZE).len(),
+            (ICON_SIZE * ICON_SIZE * 4) as usize
+        );
+    }
+
+    /// Writes PNG previews to the folder in PROMITRGB_ICON_PREVIEW.
+    #[test]
+    #[ignore]
+    fn write_icon_preview() {
+        let dir = std::path::PathBuf::from(std::env::var("PROMITRGB_ICON_PREVIEW").unwrap());
+        for size in [16, 24, 32, 256] {
+            let tree =
+                resvg::usvg::Tree::from_data(MARK_SVG, &resvg::usvg::Options::default()).unwrap();
+            let mut pixmap = resvg::tiny_skia::Pixmap::new(size, size).unwrap();
+            let s = size as f32 / tree.size().width();
+            resvg::render(
+                &tree,
+                resvg::tiny_skia::Transform::from_scale(s, s),
+                &mut pixmap.as_mut(),
+            );
+            pixmap
+                .save_png(dir.join(format!("icon-{size}.png")))
+                .unwrap();
+        }
     }
 }

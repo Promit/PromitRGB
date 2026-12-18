@@ -5295,6 +5295,7 @@ dependencies = [
  "log",
  "orgb-proto",
  "promitrgb-core",
+ "resvg",
  "tray-icon",
 ]
 
