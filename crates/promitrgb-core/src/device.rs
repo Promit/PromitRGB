@@ -25,6 +25,21 @@ impl DeviceKey {
         }
     }
 
+    /// The entry for OpenRGB's `excluded_devices` list (PromitRGB's OpenRGB build) that
+    /// matches this device: name and serial, or name and location when it has no serial.
+    /// `None` when it has neither, so it can't be told apart from others of its model.
+    pub fn exclusion_entry(&self) -> Option<serde_json::Value> {
+        if !self.serial.trim().is_empty() {
+            return Some(serde_json::json!({ "name": self.name, "serial": self.serial }));
+        }
+        match &self.location {
+            Some(l) if !l.trim().is_empty() => {
+                Some(serde_json::json!({ "name": self.name, "location": l }))
+            }
+            _ => None,
+        }
+    }
+
     /// A filesystem-safe name for this device's files (presets, groups, saved colours).
     /// Readable prefix plus a hash of the whole key, so two identical keyboards with
     /// different serials don't collide.

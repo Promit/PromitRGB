@@ -40,6 +40,9 @@ pub struct FakeConfig {
     /// Wait this long before sending an ACK that follows a response, so it reaches the
     /// client late (as it can over a slow link). Tests the client's reply matching.
     pub ack_delay: Option<std::time::Duration>,
+    /// Drop devices listed in the `Detectors` setting's `excluded_devices` on a rescan,
+    /// as PromitRGB's OpenRGB build does. Stock OpenRGB ignores that list.
+    pub honour_exclusions: bool,
     /// After a change, send `RGBCONTROLLER_SIGNALUPDATE` to every connected client.
     pub signal_updates: bool,
 }
@@ -53,6 +56,7 @@ impl Default for FakeConfig {
             announce: true,
             ack_all: true,
             ack_delay: None,
+            honour_exclusions: false,
             signal_updates: true,
         }
     }
@@ -67,6 +71,12 @@ pub struct State {
     pub received: Vec<ClientPacket>,
     /// Packets written to the device's onboard memory (SaveMode).
     pub saved_modes: Vec<(u32, i32)>,
+    /// The `Detectors` setting's `excluded_devices`, as last set by a client.
+    pub excluded_devices: Vec<serde_json::Value>,
+    /// Devices a rescan left out because they're excluded (back on a later rescan).
+    pub excluded: Vec<(u32, Controller)>,
+    /// `SaveSettings` requests received.
+    pub settings_saves: u32,
 }
 
 impl State {
@@ -316,6 +326,39 @@ fn handle(inner: &Inner, packet: &ClientPacket) -> Vec<(bool, ServerPacket)> {
         P::SetClientFlags(_) if cfg.announce => {
             return vec![(false, ServerPacket::SetServerFlags(cfg.server_flags))];
         }
+        P::ModifySettings(json) | P::SetSettings(json) => {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(json)
+                && let Some(list) = v
+                    .pointer("/Detectors/excluded_devices")
+                    .and_then(|l| l.as_array())
+            {
+                st.excluded_devices = list.clone();
+            }
+        }
+        P::GetSettings(key) => {
+            let value = if key == "Detectors" {
+                serde_json::json!({ "detectors": {}, "excluded_devices": st.excluded_devices })
+            } else {
+                serde_json::json!({})
+            };
+            return vec![(false, ServerPacket::Settings(value.to_string()))];
+        }
+        P::SaveSettings => st.settings_saves += 1,
+        P::RequestRescanDevices => {
+            if cfg.honour_exclusions {
+                let mut all = std::mem::take(&mut st.controllers);
+                all.append(&mut st.excluded);
+                all.sort_by_key(|(id, _)| *id);
+                let list = st.excluded_devices.clone();
+                let (out_, keep): (Vec<_>, Vec<_>) =
+                    all.into_iter().partition(|(_, c)| is_excluded(&list, c));
+                st.controllers = keep;
+                st.excluded = out_;
+            }
+            out.push((true, ServerPacket::DetectionStarted));
+            out.push((true, ServerPacket::DeviceListUpdated));
+            out.push((true, ServerPacket::DetectionComplete));
+        }
         P::RequestControllerCount => {
             let ids = st.controllers.iter().map(|(i, _)| *i).collect();
             return vec![(false, ServerPacket::ControllerCount(ids))];
@@ -445,4 +488,20 @@ fn handle(inner: &Inner, packet: &ClientPacket) -> Vec<(bool, ServerPacket)> {
         _ => {}
     }
     out
+}
+
+/// Whether `excluded_devices` lists `c`: same name, and the same serial, or the same
+/// location when the entry has no serial (as PromitRGB's OpenRGB build matches them).
+fn is_excluded(list: &[serde_json::Value], c: &Controller) -> bool {
+    list.iter().any(|e| {
+        let field = |k: &str| e.get(k).and_then(|v| v.as_str()).unwrap_or("");
+        if field("name") != c.name {
+            return false;
+        }
+        if !field("serial").is_empty() {
+            field("serial") == c.serial
+        } else {
+            !field("location").is_empty() && field("location") == c.location
+        }
+    })
 }

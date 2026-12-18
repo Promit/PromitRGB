@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use orgb_proto::{Color, Controller, Mode};
 
-use crate::device::Device;
+use crate::device::{Device, DeviceKey};
 
 /// Something the UI asks the backend to do.
 #[derive(Debug, Clone, PartialEq)]
@@ -33,6 +33,11 @@ pub enum Command {
     },
     /// Write a mode to the device's onboard memory. Explicit user action only.
     SaveMode { id: u32, mode_idx: u32, mode: Mode },
+    /// Ask the server to let go of a device so other software can control it. Answered
+    /// with [`BackendEvent::Paused`].
+    Pause(DeviceKey),
+    /// Take a paused device back. Answered with [`BackendEvent::Resumed`].
+    Resume(DeviceKey),
     /// Stop the backend thread.
     Shutdown,
 }
@@ -72,6 +77,44 @@ pub enum BackendEvent {
     Error(String),
     /// The server is detecting devices (`Some(percent)`) or has finished (`None`).
     Detection(Option<u32>),
+    /// The outcome of [`Command::Pause`].
+    Paused {
+        key: DeviceKey,
+        result: Result<(), PauseError>,
+    },
+    /// Paused devices can't be kept paused on this connection (found when connecting).
+    /// Holds for the rest of the connection, like an unsupported [`PauseError`].
+    PauseUnavailable(PauseError),
+    /// The outcome of [`Command::Resume`].
+    Resumed {
+        key: DeviceKey,
+        result: Result<(), PauseError>,
+    },
+}
+
+/// Why a device couldn't be paused or resumed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PauseError {
+    pub message: String,
+    /// The server can't pause single devices at all (as opposed to this device or this
+    /// attempt failing). Holds for the rest of the connection.
+    pub unsupported: bool,
+}
+
+impl PauseError {
+    pub fn unsupported(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            unsupported: true,
+        }
+    }
+
+    pub fn failed(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            unsupported: false,
+        }
+    }
 }
 
 /// The UI's end of a running backend.
@@ -158,7 +201,7 @@ fn command_device(c: &Command) -> Option<u32> {
         | Command::SetMode { id, .. }
         | Command::SetZoneMode { id, .. }
         | Command::SaveMode { id, .. } => Some(*id),
-        Command::Refresh | Command::Shutdown => None,
+        Command::Refresh | Command::Shutdown | Command::Pause(_) | Command::Resume(_) => None,
     }
 }
 
@@ -191,13 +234,24 @@ pub const MIN_WRITE_INTERVAL: Duration = Duration::from_millis(16);
 pub struct MockBackend;
 
 impl MockBackend {
-    /// Starts a mock backend serving `devices` (`(id, controller)` pairs).
+    /// Starts a mock backend serving `devices` (`(id, controller)` pairs). It can pause
+    /// devices, like PromitRGB's OpenRGB build, unless `PROMITRGB_MOCK_NO_PAUSE` is set,
+    /// when it answers like a stock OpenRGB.
     pub fn spawn(devices: Vec<(u32, Controller)>) -> BackendHandle {
+        let can_pause = std::env::var_os("PROMITRGB_MOCK_NO_PAUSE").is_none();
+        Self::spawn_with(devices, can_pause)
+    }
+
+    pub fn spawn_with(devices: Vec<(u32, Controller)>, can_pause: bool) -> BackendHandle {
         BackendHandle::spawn("promitrgb-mock-backend", move |rx, tx| {
             let mut devices: Vec<Device> = devices
                 .into_iter()
                 .map(|(id, c)| Device::new(id, c))
                 .collect();
+            let mut mock = Mock {
+                paused: Vec::new(),
+                can_pause,
+            };
             let _ = tx.send(BackendEvent::Status(ConnectionStatus::Connected {
                 server: "Mock devices".into(),
             }));
@@ -206,7 +260,7 @@ impl MockBackend {
                 next_batch(&rx, Duration::from_millis(250), Duration::from_millis(2))
             {
                 for cmd in batch {
-                    if !apply_to_devices(&mut devices, &cmd, &tx) {
+                    if !mock.apply(&mut devices, &cmd, &tx) {
                         return;
                     }
                 }
@@ -220,12 +274,66 @@ impl MockBackend {
     }
 }
 
+/// The mock backend's own state.
+struct Mock {
+    /// Paused devices, set aside until resumed.
+    paused: Vec<Device>,
+    can_pause: bool,
+}
+
+impl Mock {
+    /// Pause and resume, like PromitRGB's OpenRGB build (or a stock one, which can't).
+    fn apply(
+        &mut self,
+        devices: &mut Vec<Device>,
+        cmd: &Command,
+        tx: &Sender<BackendEvent>,
+    ) -> bool {
+        match cmd {
+            Command::Pause(key) => {
+                let result = if !self.can_pause {
+                    Err(PauseError::unsupported(NO_DEVICE_PAUSE))
+                } else if let Some(i) = devices.iter().position(|d| &d.key == key) {
+                    self.paused.push(devices.remove(i));
+                    let _ = tx.send(BackendEvent::Devices(devices.clone()));
+                    Ok(())
+                } else {
+                    Err(PauseError::failed("The device isn't connected"))
+                };
+                let _ = tx.send(BackendEvent::Paused {
+                    key: key.clone(),
+                    result,
+                });
+                true
+            }
+            Command::Resume(key) => {
+                if let Some(i) = self.paused.iter().position(|d| &d.key == key) {
+                    devices.push(self.paused.remove(i));
+                    devices.sort_by_key(|d| d.id);
+                    let _ = tx.send(BackendEvent::Devices(devices.clone()));
+                }
+                let _ = tx.send(BackendEvent::Resumed {
+                    key: key.clone(),
+                    result: Ok(()),
+                });
+                true
+            }
+            other => apply_to_devices(devices, other, tx),
+        }
+    }
+}
+
+/// Why pausing failed on a server that ignores PromitRGB's exclusion list.
+pub const NO_DEVICE_PAUSE: &str = "This OpenRGB server can't pause single devices. Pausing needs the OpenRGB build that comes with PromitRGB.";
+
 /// Applies a command to in-memory devices, emitting events like a server would.
 /// Returns `false` on shutdown.
 fn apply_to_devices(devices: &mut [Device], cmd: &Command, tx: &Sender<BackendEvent>) -> bool {
     let find = |devices: &mut [Device], id: u32| devices.iter_mut().position(|d| d.id == id);
     match cmd {
         Command::Shutdown => return false,
+        // Handled by `Mock::apply`.
+        Command::Pause(_) | Command::Resume(_) => {}
         Command::Refresh => {
             let _ = tx.send(BackendEvent::Devices(devices.to_vec()));
         }

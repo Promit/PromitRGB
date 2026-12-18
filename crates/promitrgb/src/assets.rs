@@ -15,6 +15,10 @@ const OWN: &[(&str, &[u8])] = &[
         include_bytes!("../assets/icons/cable.svg"),
     ),
     (
+        "icons/circle-pause.svg",
+        include_bytes!("../assets/icons/circle-pause.svg"),
+    ),
+    (
         "icons/gamepad-2.svg",
         include_bytes!("../assets/icons/gamepad-2.svg"),
     ),
@@ -80,5 +84,24 @@ impl AssetSource for Assets {
                 .map(|(p, _)| SharedString::from(*p)),
         );
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn icons_in_use_load() {
+        for path in [
+            "icons/pause.svg",
+            "icons/play.svg",
+            "icons/circle-pause.svg",
+        ] {
+            assert!(
+                matches!(Assets.load(path), Ok(Some(_))),
+                "{path} is missing"
+            );
+        }
     }
 }

@@ -16,6 +16,7 @@ mod drag_select;
 mod editing;
 mod layout_files;
 mod modes;
+mod pausing;
 mod presets;
 mod server_settings;
 mod theme;

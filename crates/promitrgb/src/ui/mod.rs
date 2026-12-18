@@ -7,6 +7,7 @@ pub mod layers;
 pub mod mode_bar;
 pub mod page;
 pub mod palette;
+pub mod pause;
 pub mod preset_bar;
 pub mod side_panel;
 pub mod status_bar;

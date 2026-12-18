@@ -9,10 +9,14 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use orgb_client::{Client, ConnectOptions, Event};
-use orgb_proto::ControllerUpdate;
+use orgb_proto::{
+    ClientFlags, ClientPacket, ControllerUpdate, PacketId, ServerFlags, ServerPacket,
+};
 
-use crate::backend::{BackendEvent, BackendHandle, Command, ConnectionStatus, next_batch};
-use crate::device::Device;
+use crate::backend::{
+    BackendEvent, BackendHandle, Command, ConnectionStatus, NO_DEVICE_PAUSE, PauseError, next_batch,
+};
+use crate::device::{Device, DeviceKey};
 use crate::server::{self, LaunchedServer, WaitError};
 use crate::settings::Settings;
 
@@ -22,6 +26,11 @@ const RETRY_INTERVAL: Duration = Duration::from_secs(3);
 const IDLE: Duration = Duration::from_millis(10);
 /// Commands that arrive within this window are written together (coalesced).
 const BATCH_WINDOW: Duration = Duration::from_millis(4);
+/// The longest a rescan (to pause or resume a device) is waited for.
+const RESCAN_TIMEOUT: Duration = Duration::from_secs(20);
+/// After a rescan's last device list update, with no detection events, how long a quiet
+/// connection means the rescan is over.
+const RESCAN_QUIET: Duration = Duration::from_secs(3);
 
 #[derive(Debug)]
 pub struct LiveBackend;
@@ -45,15 +54,23 @@ struct Worker {
     rx: Receiver<Command>,
     tx: Sender<BackendEvent>,
     launched: Option<LaunchedServer>,
+    /// Devices to keep excluded on the server, kept in step with the UI's paused list.
+    paused: Vec<DeviceKey>,
 }
 
 impl Worker {
     fn new(settings: Settings, rx: Receiver<Command>, tx: Sender<BackendEvent>) -> Self {
+        let paused = settings
+            .paused_devices
+            .iter()
+            .map(|p| p.key.clone())
+            .collect();
         Self {
             settings,
             rx,
             tx,
             launched: None,
+            paused,
         }
     }
 
@@ -165,8 +182,15 @@ impl Worker {
         if self.shutdown_requested() {
             return Err(None);
         }
-        Client::connect(addr, ConnectOptions::default())
-            .map_err(|e| Some(format!("Couldn't connect to {addr}: {e}")))
+        // Local client status lets PromitRGB change the server's settings, which pausing
+        // devices needs; a server on another computer won't grant it.
+        let options = ConnectOptions {
+            client_flags: ClientFlags::SUPPORTS_RGBCONTROLLER
+                | ClientFlags::SUPPORTS_SETTINGSMANAGER
+                | ClientFlags::REQUEST_LOCAL_CLIENT,
+            ..ConnectOptions::default()
+        };
+        Client::connect(addr, options).map_err(|e| Some(format!("Couldn't connect to {addr}: {e}")))
     }
 
     fn refresh(&self, client: &Client) -> Result<(), orgb_client::Error> {
@@ -197,39 +221,14 @@ impl Worker {
         if let Err(e) = self.refresh(&client) {
             return Ended::Disconnected(format!("Couldn't read devices: {e}"));
         }
+        if let Err(ended) = self.restore_paused(&client, &events) {
+            return ended;
+        }
         loop {
             // Server notifications first.
             while let Ok(ev) = events.try_recv() {
-                match ev {
-                    Event::Disconnected(reason) => {
-                        return Ended::Disconnected(
-                            reason.unwrap_or_else(|| "The server closed the connection".into()),
-                        );
-                    }
-                    Event::DeviceListUpdated => {
-                        if let Err(e) = self.refresh(&client) {
-                            self.emit(BackendEvent::Error(format!("Couldn't read devices: {e}")));
-                        }
-                    }
-                    Event::ControllerUpdated { dev_id, update, .. } => match update {
-                        ControllerUpdate::Colors(colors) => {
-                            self.emit(BackendEvent::Colors { id: dev_id, colors })
-                        }
-                        ControllerUpdate::Description(c) => {
-                            self.emit(BackendEvent::DeviceChanged(Device::new(dev_id, *c)))
-                        }
-                    },
-                    Event::DetectionStarted => self.emit(BackendEvent::Detection(Some(0))),
-                    Event::DetectionProgress { percent, .. } => {
-                        self.emit(BackendEvent::Detection(Some(percent)))
-                    }
-                    Event::DetectionComplete => self.emit(BackendEvent::Detection(None)),
-                    Event::Ack { acked, status, .. } if status != orgb_proto::AckStatus::Ok => {
-                        self.emit(BackendEvent::Error(format!(
-                            "The server refused {acked:?} ({status:?})"
-                        )));
-                    }
-                    _ => {}
+                if let Err(ended) = self.handle_event(&client, ev) {
+                    return ended;
                 }
             }
             // Then commands.
@@ -237,10 +236,25 @@ impl Worker {
                 return Ended::Shutdown;
             };
             for cmd in batch {
-                if cmd == Command::Shutdown {
-                    return Ended::Shutdown;
-                }
-                if let Err(e) = self.apply(&client, cmd) {
+                let result = match cmd {
+                    Command::Shutdown => return Ended::Shutdown,
+                    Command::Pause(key) => match self.pause(&client, &events, &key) {
+                        Ok(result) => {
+                            self.emit(BackendEvent::Paused { key, result });
+                            Ok(())
+                        }
+                        Err(ended) => return ended,
+                    },
+                    Command::Resume(key) => match self.resume(&client, &events, &key) {
+                        Ok(result) => {
+                            self.emit(BackendEvent::Resumed { key, result });
+                            Ok(())
+                        }
+                        Err(ended) => return ended,
+                    },
+                    cmd => self.apply(&client, cmd),
+                };
+                if let Err(e) = result {
                     if matches!(e, orgb_client::Error::Disconnected) {
                         break; // the Disconnected event arrives next
                     }
@@ -250,9 +264,235 @@ impl Worker {
         }
     }
 
+    /// Passes a server notification on to the UI. `Err` when the connection ended.
+    fn handle_event(&self, client: &Client, ev: Event) -> Result<(), Ended> {
+        match ev {
+            Event::Disconnected(reason) => {
+                return Err(Ended::Disconnected(
+                    reason.unwrap_or_else(|| "The server closed the connection".into()),
+                ));
+            }
+            Event::DeviceListUpdated => {
+                if let Err(e) = self.refresh(client) {
+                    self.emit(BackendEvent::Error(format!("Couldn't read devices: {e}")));
+                }
+            }
+            Event::ControllerUpdated { dev_id, update, .. } => match update {
+                ControllerUpdate::Colors(colors) => {
+                    self.emit(BackendEvent::Colors { id: dev_id, colors })
+                }
+                ControllerUpdate::Description(c) => {
+                    self.emit(BackendEvent::DeviceChanged(Device::new(dev_id, *c)))
+                }
+            },
+            Event::DetectionStarted => self.emit(BackendEvent::Detection(Some(0))),
+            Event::DetectionProgress { percent, .. } => {
+                self.emit(BackendEvent::Detection(Some(percent)))
+            }
+            Event::DetectionComplete => self.emit(BackendEvent::Detection(None)),
+            Event::Ack { acked, status, .. } if status != orgb_proto::AckStatus::Ok => {
+                self.emit(BackendEvent::Error(format!(
+                    "The server refused {acked:?} ({status:?})"
+                )));
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    // ---- pausing devices ----
+    //
+    // PromitRGB's OpenRGB build drops devices listed in the Detectors setting's
+    // "excluded_devices" when it detects them, which releases them to other software.
+    // Pausing adds a device to that list and rescans; a server that still lists the
+    // device afterwards doesn't support it.
+
+    /// Whether this connection may change the server's settings.
+    fn settings_access(client: &Client) -> Result<(), PauseError> {
+        let flags = client.server_info().flags.unwrap_or(ServerFlags::empty());
+        if !flags.contains(ServerFlags::SUPPORTS_SETTINGSMANAGER) {
+            return Err(PauseError::unsupported(NO_DEVICE_PAUSE));
+        }
+        if !flags.contains(ServerFlags::LOCAL_CLIENT) {
+            return Err(PauseError::unsupported(
+                "This OpenRGB server only lets programs on its own computer pause devices.",
+            ));
+        }
+        Ok(())
+    }
+
+    /// The exclusion list for the paused devices.
+    fn exclusions(&self) -> Vec<serde_json::Value> {
+        self.paused
+            .iter()
+            .filter_map(DeviceKey::exclusion_entry)
+            .collect()
+    }
+
+    /// Sends the exclusion list. Saved too when PromitRGB started the server, so it
+    /// leaves the devices alone from the start next time.
+    fn write_exclusions(&self, client: &Client) -> Result<(), orgb_client::Error> {
+        let json = serde_json::json!({ "Detectors": { "excluded_devices": self.exclusions() } });
+        client.send(&ClientPacket::ModifySettings(json.to_string()))?;
+        if self.launched.is_some() {
+            client.send(&ClientPacket::SaveSettings)?;
+        }
+        Ok(())
+    }
+
+    /// The server's exclusion list, if it has settings.
+    fn server_exclusions(client: &Client) -> Option<Vec<serde_json::Value>> {
+        match client.request(
+            ClientPacket::GetSettings("Detectors".into()),
+            PacketId::SettingsManagerGetSettings,
+        ) {
+            Ok(ServerPacket::Settings(s)) => {
+                let v: serde_json::Value = serde_json::from_str(&s).ok()?;
+                Some(
+                    v.get("excluded_devices")
+                        .and_then(|l| l.as_array())
+                        .cloned()
+                        .unwrap_or_default(),
+                )
+            }
+            _ => None,
+        }
+    }
+
+    /// Asks the server to rescan and passes its notifications on until it has finished.
+    fn rescan(&self, client: &Client, events: &Receiver<Event>) -> Result<(), Ended> {
+        if let Err(e) = client.send(&ClientPacket::RequestRescanDevices) {
+            self.emit(BackendEvent::Error(format!("Couldn't rescan devices: {e}")));
+            return Ok(());
+        }
+        let start = Instant::now();
+        let mut complete: Option<Instant> = None;
+        let mut listed: Option<Instant> = None;
+        while start.elapsed() < RESCAN_TIMEOUT {
+            // Detection reports when it's done; a server that doesn't is done when quiet.
+            if complete.is_some_and(|t| t.elapsed() > Duration::from_millis(300))
+                || (complete.is_none() && listed.is_some_and(|t| t.elapsed() > RESCAN_QUIET))
+            {
+                break;
+            }
+            match events.recv_timeout(Duration::from_millis(50)) {
+                Ok(ev) => {
+                    match ev {
+                        Event::DetectionComplete => complete = Some(Instant::now()),
+                        Event::DeviceListUpdated => listed = Some(Instant::now()),
+                        _ => {}
+                    }
+                    self.handle_event(client, ev)?;
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => {
+                    return Err(Ended::Disconnected(
+                        "The server closed the connection".into(),
+                    ));
+                }
+            }
+        }
+        if let Err(e) = self.refresh(client) {
+            self.emit(BackendEvent::Error(format!("Couldn't read devices: {e}")));
+        }
+        Ok(())
+    }
+
+    /// Whether the server lists `key` now.
+    fn is_listed(client: &Client, key: &DeviceKey) -> bool {
+        client
+            .controllers()
+            .map(|list| {
+                list.iter()
+                    .any(|(_, c)| &DeviceKey::from_controller(c) == key)
+            })
+            .unwrap_or(false)
+    }
+
+    fn pause(
+        &mut self,
+        client: &Client,
+        events: &Receiver<Event>,
+        key: &DeviceKey,
+    ) -> Result<Result<(), PauseError>, Ended> {
+        if let Err(e) = Self::settings_access(client) {
+            return Ok(Err(e));
+        }
+        if key.exclusion_entry().is_none() {
+            return Ok(Err(PauseError::failed(
+                "This device has no serial number or location, so OpenRGB can't tell it apart from others like it.",
+            )));
+        }
+        if !self.paused.contains(key) {
+            self.paused.push(key.clone());
+        }
+        if let Err(e) = self.write_exclusions(client) {
+            self.paused.retain(|k| k != key);
+            return Ok(Err(PauseError::failed(format!(
+                "Couldn't pause the device: {e}"
+            ))));
+        }
+        self.rescan(client, events)?;
+        if Self::is_listed(client, key) {
+            // The server ignored the list: put it back as it was.
+            self.paused.retain(|k| k != key);
+            let _ = self.write_exclusions(client);
+            return Ok(Err(PauseError::unsupported(NO_DEVICE_PAUSE)));
+        }
+        Ok(Ok(()))
+    }
+
+    fn resume(
+        &mut self,
+        client: &Client,
+        events: &Receiver<Event>,
+        key: &DeviceKey,
+    ) -> Result<Result<(), PauseError>, Ended> {
+        self.paused.retain(|k| k != key);
+        if Self::settings_access(client).is_err() {
+            // Nothing to undo on a server that can't pause: just forget it.
+            return Ok(Ok(()));
+        }
+        if let Err(e) = self.write_exclusions(client) {
+            return Ok(Err(PauseError::failed(format!(
+                "Couldn't resume the device: {e}"
+            ))));
+        }
+        self.rescan(client, events)?;
+        Ok(Ok(()))
+    }
+
+    /// On connecting, makes the server's exclusion list match the paused devices (a
+    /// restarted or different server may not have it), and checks it's honoured.
+    fn restore_paused(&mut self, client: &Client, events: &Receiver<Event>) -> Result<(), Ended> {
+        if self.paused.is_empty() {
+            return Ok(());
+        }
+        if let Err(e) = Self::settings_access(client) {
+            self.emit(BackendEvent::PauseUnavailable(e));
+            return Ok(());
+        }
+        if Self::server_exclusions(client).as_ref() != Some(&self.exclusions()) {
+            if let Err(e) = self.write_exclusions(client) {
+                self.emit(BackendEvent::Error(format!(
+                    "Couldn't restore paused devices: {e}"
+                )));
+                return Ok(());
+            }
+            self.rescan(client, events)?;
+        }
+        if self.paused.iter().any(|k| Self::is_listed(client, k)) {
+            self.emit(BackendEvent::PauseUnavailable(PauseError::unsupported(
+                NO_DEVICE_PAUSE,
+            )));
+        }
+        Ok(())
+    }
+
     fn apply(&self, client: &Client, cmd: Command) -> Result<(), orgb_client::Error> {
         match cmd {
-            Command::Shutdown => {}
+            // Handled in `session`.
+            Command::Shutdown | Command::Pause(_) | Command::Resume(_) => {}
             Command::Refresh => self.refresh(client)?,
             Command::SetColors { id, colors } => client.update_leds(id, &colors)?,
             Command::SetCustomMode { id } => {

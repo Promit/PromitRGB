@@ -5,7 +5,18 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::device::DeviceKey;
 use crate::layout::PhysicalLayout;
+use orgb_proto::DeviceType;
+
+/// A device the user paused: OpenRGB is asked to leave it alone, so other software can
+/// control it. Kept with enough to list it while the server doesn't report it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PausedDevice {
+    pub key: DeviceKey,
+    #[serde(default)]
+    pub device_type: DeviceType,
+}
 
 /// Light, dark, or follow the operating system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -39,6 +50,8 @@ pub struct Settings {
     pub physical_layouts: BTreeMap<String, PhysicalLayout>,
     /// The sidebar's width in logical pixels, as the user dragged it. `None`: the default.
     pub sidebar_width: Option<u32>,
+    /// Devices the user paused, in the order they were paused.
+    pub paused_devices: Vec<PausedDevice>,
 }
 
 impl Default for Settings {
@@ -53,6 +66,7 @@ impl Default for Settings {
             launch_server: true,
             physical_layouts: BTreeMap::new(),
             sidebar_width: None,
+            paused_devices: Vec::new(),
         }
     }
 }

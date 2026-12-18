@@ -2,12 +2,15 @@
 
 use std::time::{Duration, Instant};
 
-use orgb_fake::FakeServer;
-use orgb_proto::{Color, Controller};
-use promitrgb_core::backend::{BackendHandle, Command, ConnectionStatus, MockBackend};
+use orgb_fake::{FakeConfig, FakeServer};
+use orgb_proto::{Color, Controller, ServerFlags};
+use promitrgb_core::backend::{
+    BackendEvent, BackendHandle, Command, ConnectionStatus, MockBackend, PauseError,
+};
+use promitrgb_core::device::DeviceKey;
 use promitrgb_core::live::LiveBackend;
 use promitrgb_core::server;
-use promitrgb_core::settings::Settings;
+use promitrgb_core::settings::{PausedDevice, Settings};
 use promitrgb_core::store::DeviceStore;
 
 const FIXTURE: &str = include_str!("../../../fixtures/g815.controllers.json");
@@ -150,4 +153,160 @@ fn server_args_bind_the_given_address() {
             "x"
         ]
     );
+}
+
+// ---- pausing devices ----
+
+/// A fake server with settings access; `honours` says whether it drops excluded
+/// devices on a rescan (PromitRGB's OpenRGB build) or ignores the list (stock OpenRGB).
+fn settings_server(honours: bool) -> FakeServer {
+    FakeServer::start_with(
+        vec![g815()],
+        FakeConfig {
+            server_flags: ServerFlags::SUPPORTS_RGBCONTROLLER
+                | ServerFlags::SUPPORTS_SETTINGSMANAGER
+                | ServerFlags::LOCAL_CLIENT,
+            honour_exclusions: honours,
+            ..FakeConfig::default()
+        },
+    )
+}
+
+/// Applies events to `store` until `pick` returns something.
+fn wait_for<T>(
+    backend: &BackendHandle,
+    store: &mut DeviceStore,
+    what: &str,
+    pick: impl Fn(&BackendEvent) -> Option<T>,
+) -> T {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < deadline {
+        if let Some(ev) = backend.recv_timeout(Duration::from_millis(20)) {
+            if let Some(t) = pick(&ev) {
+                store.apply(ev);
+                return t;
+            }
+            store.apply(ev);
+        }
+    }
+    panic!("timed out waiting for {what}");
+}
+
+fn paused(ev: &BackendEvent) -> Option<Result<(), PauseError>> {
+    match ev {
+        BackendEvent::Paused { result, .. } => Some(result.clone()),
+        _ => None,
+    }
+}
+
+fn resumed(ev: &BackendEvent) -> Option<Result<(), PauseError>> {
+    match ev {
+        BackendEvent::Resumed { result, .. } => Some(result.clone()),
+        _ => None,
+    }
+}
+
+#[test]
+fn pause_releases_the_device_and_resume_brings_it_back() {
+    let server = settings_server(true);
+    let backend = LiveBackend::spawn(settings_for(server.addr()));
+    let mut store = DeviceStore::default();
+    wait(&backend, &mut store, "devices", |s| s.devices().len() == 1);
+    let key = store.devices()[0].key.clone();
+
+    backend.send(Command::Pause(key.clone()));
+    let result = wait_for(&backend, &mut store, "pause result", paused);
+    assert_eq!(result, Ok(()));
+    assert!(store.devices().is_empty());
+    let excluded = server.with_state(|s| s.excluded_devices.clone());
+    assert_eq!(excluded, vec![key.exclusion_entry().unwrap()]);
+    // Not started by PromitRGB: its settings aren't saved.
+    assert_eq!(server.with_state(|s| s.settings_saves), 0);
+
+    backend.send(Command::Resume(key));
+    assert_eq!(
+        wait_for(&backend, &mut store, "resume result", resumed),
+        Ok(())
+    );
+    assert_eq!(store.devices().len(), 1);
+    assert!(server.with_state(|s| s.excluded_devices.is_empty()));
+}
+
+#[test]
+fn a_server_that_ignores_the_list_cant_pause() {
+    let server = settings_server(false);
+    let backend = LiveBackend::spawn(settings_for(server.addr()));
+    let mut store = DeviceStore::default();
+    wait(&backend, &mut store, "devices", |s| s.devices().len() == 1);
+    let key = store.devices()[0].key.clone();
+
+    backend.send(Command::Pause(key));
+    let err = wait_for(&backend, &mut store, "pause result", paused).unwrap_err();
+    assert!(err.unsupported, "{err:?}");
+    // The list is put back as it was.
+    assert!(server.with_state(|s| s.excluded_devices.is_empty()));
+    assert_eq!(store.devices().len(), 1);
+}
+
+#[test]
+fn a_server_without_settings_access_cant_pause() {
+    let server = FakeServer::start(vec![g815()]);
+    let backend = LiveBackend::spawn(settings_for(server.addr()));
+    let mut store = DeviceStore::default();
+    wait(&backend, &mut store, "devices", |s| s.devices().len() == 1);
+    let key = store.devices()[0].key.clone();
+
+    backend.send(Command::Pause(key));
+    let err = wait_for(&backend, &mut store, "pause result", paused).unwrap_err();
+    assert!(err.unsupported, "{err:?}");
+    assert!(server.with_state(|s| s.excluded_devices.is_empty()));
+}
+
+#[test]
+fn paused_devices_are_restored_on_connect() {
+    let server = settings_server(true);
+    let key = DeviceKey::from_controller(&g815());
+    let settings = Settings {
+        paused_devices: vec![PausedDevice {
+            key: key.clone(),
+            device_type: g815().device_type,
+        }],
+        ..settings_for(server.addr())
+    };
+    let backend = LiveBackend::spawn(settings);
+    let mut store = DeviceStore::default();
+    wait(
+        &backend,
+        &mut store,
+        "the list without the paused device",
+        // The server gets the list and rescans; then the device is gone.
+        |s| {
+            !server.with_state(|st| st.excluded.is_empty())
+                && matches!(s.status, ConnectionStatus::Connected { .. })
+                && s.devices().is_empty()
+        },
+    );
+    assert_eq!(
+        server.with_state(|s| s.excluded_devices.clone()),
+        vec![key.exclusion_entry().unwrap()]
+    );
+}
+
+#[test]
+fn paused_devices_on_a_server_that_cant_pause_are_reported() {
+    let server = settings_server(false);
+    let settings = Settings {
+        paused_devices: vec![PausedDevice {
+            key: DeviceKey::from_controller(&g815()),
+            device_type: g815().device_type,
+        }],
+        ..settings_for(server.addr())
+    };
+    let backend = LiveBackend::spawn(settings);
+    let mut store = DeviceStore::default();
+    let err = wait_for(&backend, &mut store, "pause unavailable", |ev| match ev {
+        BackendEvent::PauseUnavailable(e) => Some(e.clone()),
+        _ => None,
+    });
+    assert!(err.unsupported);
 }

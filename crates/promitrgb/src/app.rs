@@ -138,6 +138,13 @@ pub struct PromitApp {
     pub paint_pointer: Option<Point<Pixels>>,
     /// The title last given to the system window.
     window_title: String,
+    /// Pauses and resumes waiting for the backend.
+    pub pause_pending: std::collections::BTreeMap<DeviceKey, crate::pausing::Pending>,
+    /// Set when this connection's server can't pause devices (the reason), until the
+    /// connection ends.
+    pub pause_unavailable: Option<String>,
+    /// A message to show at the next render.
+    pub alert: Option<crate::pausing::Alert>,
     /// The sidebar's edge is being dragged.
     pub sidebar_resizing: bool,
     /// Layout files from `<config>/layouts`, tried before the generated layouts.
@@ -270,6 +277,9 @@ impl PromitApp {
             paint_hover: None,
             paint_pointer: None,
             window_title: String::new(),
+            pause_pending: Default::default(),
+            pause_unavailable: None,
+            alert: None,
             sidebar_resizing: false,
             live,
             running_launch_server,
@@ -285,11 +295,21 @@ impl PromitApp {
     fn poll_backend(&mut self, cx: &mut Context<Self>) {
         let mut changed = false;
         let Some(backend) = &self.backend else { return };
-        for ev in backend.drain() {
+        for ev in backend.drain().into_iter() {
             if let BackendEvent::Status(ConnectionStatus::Disconnected { .. }) = &ev {
                 // Device ids are per connection.
                 self.reapplied.clear();
                 self.direct_requested.clear();
+            }
+            if let BackendEvent::Status(
+                ConnectionStatus::Connecting | ConnectionStatus::Disconnected { .. },
+            ) = &ev
+            {
+                self.reset_pause_state();
+            }
+            if self.on_pause_event(&ev) {
+                changed = true;
+                continue;
             }
             changed |= self.store.apply(ev);
         }
@@ -298,11 +318,13 @@ impl PromitApp {
         }
         self.flush_device_files(false);
         if changed {
-            // Keep a selection; otherwise select the first device.
-            let still_there = self
-                .selected
-                .as_ref()
-                .is_some_and(|k| self.store.by_key(k).is_some());
+            // Keep a selection (a paused device stays selectable); otherwise select the
+            // first device.
+            let still_there = self.selected.as_ref().is_some_and(|k| {
+                self.store.by_key(k).is_some()
+                    || self.is_paused(k)
+                    || self.pause_pending.contains_key(k)
+            });
             if !still_there {
                 self.selected = self
                     .store
@@ -388,6 +410,7 @@ impl PromitApp {
 impl Render for PromitApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+        self.show_alert(window, cx);
         // The system's window title (taskbar, Alt+Tab) matches the drawn title bar.
         let title = ui::title_bar::title(self);
         if self.window_title != title {

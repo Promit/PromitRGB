@@ -22,6 +22,7 @@ pub fn render(
     let body: AnyElement = match app.section {
         Section::Devices => match app.shown_device().cloned() {
             Some(d) => super::device_page::render(app, &d, window, cx).into_any_element(),
+            None if app.selected.as_ref().is_some_and(|k| app.is_paused(k)) => paused_page(app, cx),
             None if app.store.devices().is_empty() => no_devices(app, cx),
             None => empty(
                 "No device selected",
@@ -66,6 +67,49 @@ fn empty(title: &str, text: &str, cx: &App) -> impl IntoElement {
                 .text_color(cx.theme().muted_foreground)
                 .child(text.to_string()),
         )
+}
+
+/// A paused device's page: what pausing means, and the way back.
+fn paused_page(app: &PromitApp, cx: &mut Context<PromitApp>) -> AnyElement {
+    let Some(key) = app.selected.clone() else {
+        return div().into_any_element();
+    };
+    let theme = cx.theme().clone();
+    v_flex()
+        .size_full()
+        .items_center()
+        .justify_center()
+        .gap_3()
+        .child(
+            icon("icons/circle-pause.svg")
+                .size_10()
+                .text_color(theme.muted_foreground),
+        )
+        .child(
+            div()
+                .text_lg()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(format!("{} is paused", key.name)),
+        )
+        .child(
+            div()
+                .max_w(px(420.))
+                .text_center()
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .child(
+                    "OpenRGB has let go of it, so other apps can control its lighting. \
+                     Resume to control it here again.",
+                ),
+        )
+        .child(super::pause::button(
+            app,
+            &key,
+            "paused-resume",
+            super::pause::Look::Outlined,
+            cx,
+        ))
+        .into_any_element()
 }
 
 pub fn page() -> Div {

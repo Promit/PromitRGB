@@ -1,14 +1,18 @@
 //! The sidebar: one list with a heading per section (Devices, Profiles, Games) and the
 //! section's items under it, and Settings across the bottom.
 
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orgb_proto::DeviceType;
+use promitrgb_core::device::{Device, DeviceKey, category_name, category_rank};
+use promitrgb_core::settings::PausedDevice;
 
 use super::style::size;
 use super::widgets::{heading, icon};
 use crate::app::{PromitApp, Section};
+use crate::pausing::PauseState;
 
 pub fn device_icon(t: DeviceType) -> &'static str {
     use DeviceType as T;
@@ -194,13 +198,49 @@ fn row(id: SharedString, active: bool, cx: &App) -> Stateful<Div> {
         .when(!active, |s| s.hover(|s| s.bg(accent.opacity(0.6))))
 }
 
-/// The devices under the Devices heading, with category headings when there's more
-/// than one category.
+/// One sidebar entry under Devices: a device the server lists, or a paused one it
+/// doesn't (it let go of it).
+enum Entry<'a> {
+    Live(&'a Device),
+    Released(&'a PausedDevice),
+}
+
+impl Entry<'_> {
+    fn key(&self) -> &DeviceKey {
+        match self {
+            Entry::Live(d) => &d.key,
+            Entry::Released(p) => &p.key,
+        }
+    }
+
+    fn name(&self) -> &str {
+        match self {
+            Entry::Live(d) => d.name(),
+            Entry::Released(p) => &p.key.name,
+        }
+    }
+
+    fn device_type(&self) -> DeviceType {
+        match self {
+            Entry::Live(d) => d.device_type(),
+            Entry::Released(p) => p.device_type,
+        }
+    }
+}
+
+/// The devices under the Devices heading, paused ones included, with category headings
+/// when there's more than one category.
 fn device_list(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoElement {
     let theme = cx.theme().clone();
-    let groups = app.store.by_category();
+    let mut entries: Vec<Entry> = app.store.devices().iter().map(Entry::Live).collect();
+    entries.extend(app.released_devices().map(Entry::Released));
+    entries.sort_by(|a, b| {
+        category_rank(a.device_type())
+            .cmp(&category_rank(b.device_type()))
+            .then_with(|| a.name().cmp(b.name()))
+    });
     let indent = size::SIDEBAR_INDENT;
-    if groups.is_empty() {
+    if entries.is_empty() {
         return v_flex().child(
             div()
                 .pl(indent + px(8.))
@@ -212,38 +252,75 @@ fn device_list(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoElement
                 .child("No devices"),
         );
     }
-    let show_categories = groups.len() > 1;
+    let categories = {
+        let mut c: Vec<&str> = entries
+            .iter()
+            .map(|e| category_name(e.device_type()))
+            .collect();
+        c.dedup();
+        c
+    };
+    let show_categories = categories.len() > 1;
     let mut list = v_flex().gap_px().pl(indent);
-    for (cat, devices) in groups {
-        if show_categories {
-            list = list.child(div().px_2().pt_2().pb_1().child(heading(cat, cx)));
+    let mut last_category = None;
+    for entry in entries {
+        let category = category_name(entry.device_type());
+        if show_categories && last_category != Some(category) {
+            list = list.child(div().px_2().pt_2().pb_1().child(heading(category, cx)));
         }
-        for d in devices {
-            let key = d.key.clone();
-            let active = app.section == Section::Devices && app.selected.as_ref() == Some(&d.key);
-            list = list.child(
-                row(
-                    SharedString::from(format!("device-{}", d.key.file_stem())),
-                    active,
-                    cx,
-                )
-                .child(
-                    icon(device_icon(d.device_type()))
-                        .size_4()
-                        .text_color(theme.muted_foreground),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .child(d.name().to_string()),
-                )
-                .on_click(cx.listener(move |app, _, _, cx| app.select_device(key.clone(), cx))),
-            );
-        }
+        last_category = Some(category);
+        list = list.child(device_row(app, &entry, cx));
     }
     list
+}
+
+/// A device's row: icon, name, and the pause control (shown on hover, or always while
+/// paused or busy). Right-click for the same as a menu.
+fn device_row(app: &PromitApp, entry: &Entry, cx: &mut Context<PromitApp>) -> impl IntoElement {
+    let theme = cx.theme().clone();
+    let key = entry.key().clone();
+    let stem = key.file_stem();
+    let released = matches!(entry, Entry::Released(_));
+    let active = app.section == Section::Devices && app.selected.as_ref() == Some(&key);
+    let state = app.pause_state(&key);
+    let always = released || matches!(state, PauseState::Busy(_));
+    let group = SharedString::from(format!("device-row-{stem}"));
+    let weak = cx.entity().downgrade();
+    let select = key.clone();
+    let menu_key = key.clone();
+    row(SharedString::from(format!("device-{stem}")), active, cx)
+        .group(group.clone())
+        .child(
+            icon(device_icon(entry.device_type()))
+                .size_4()
+                .text_color(theme.muted_foreground),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .when(released, |s| s.text_color(theme.muted_foreground))
+                .child(entry.name().to_string()),
+        )
+        .child(
+            div()
+                .flex_none()
+                .when(!always, |s| {
+                    s.opacity(0.).group_hover(group, |s| s.opacity(1.))
+                })
+                .child(super::pause::button(
+                    app,
+                    &key,
+                    &format!("pause-{stem}"),
+                    super::pause::Look::Icon,
+                    cx,
+                )),
+        )
+        .on_click(cx.listener(move |app, _, _, cx| app.select_device(select.clone(), cx)))
+        .context_menu(move |menu, _, _| {
+            super::pause::menu_item(menu, &state, &menu_key, weak.clone())
+        })
 }
 
 #[cfg(test)]

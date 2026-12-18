@@ -81,7 +81,14 @@ pub fn render(
                         )),
                 ),
         )
-        .children(shape_toggle);
+        .children(shape_toggle)
+        .child(super::pause::button(
+            app,
+            &d.key,
+            "device-pause",
+            super::pause::Look::Labelled,
+            cx,
+        ));
 
     // Width left for the drawing: window minus the sidebar and page padding.
     let available = window.viewport_size().width
