@@ -78,6 +78,11 @@ fn main() {
                 ui::style::size::WINDOW_MIN_WIDTH,
                 ui::style::size::WINDOW_MIN_HEIGHT,
             )),
+            // Named from the start, before the first render sets the full title.
+            titlebar: Some(TitlebarOptions {
+                title: Some("PromitRGB".into()),
+                ..component::TitleBar::title_bar_options()
+            }),
             ..component::TitleBar::window_options()
         };
         open_window(options, cx, move |window, cx| {

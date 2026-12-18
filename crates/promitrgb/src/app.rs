@@ -127,6 +127,8 @@ pub struct PromitApp {
     pub paint_hover: Option<usize>,
     /// Where the pointer is over the keyboard (window coordinates), for the brush dot.
     pub paint_pointer: Option<Point<Pixels>>,
+    /// The title last given to the system window.
+    window_title: String,
     /// Layout files from `<config>/layouts`, tried before the generated layouts.
     pub layout_files: promitrgb_core::layout_file::LayoutFiles,
     /// Connected to a real server (not `--mock`): settings changes can reconnect.
@@ -256,6 +258,7 @@ impl PromitApp {
             stroke: None,
             paint_hover: None,
             paint_pointer: None,
+            window_title: String::new(),
             live,
             running_launch_server,
             address_input,
@@ -356,6 +359,12 @@ impl PromitApp {
 impl Render for PromitApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+        // The system's window title (taskbar, Alt+Tab) matches the drawn title bar.
+        let title = ui::title_bar::title(self);
+        if self.window_title != title {
+            window.set_window_title(&title);
+            self.window_title = title;
+        }
         let theme = cx.theme();
         v_flex()
             .size_full()
