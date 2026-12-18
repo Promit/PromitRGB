@@ -6,6 +6,8 @@ Working log for the unsupervised build. The plan is `../docs/promitrgb-plan.md` 
 
 ## How to check the tree
 
+`scripts/build.ps1 -Check` builds everything (OpenRGB too, on Windows) and runs the checks below, as CI does; `-Package` makes the release zip. The commands on their own:
+
 ```
 cargo fmt --all --check
 cargo clippy --workspace --all-features --all-targets

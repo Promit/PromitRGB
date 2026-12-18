@@ -1,26 +1,111 @@
-# Build, lint and test on all three desktop platforms.
-# (Not active yet: the repository isn't on GitHub.)
+# Checks every push and pull request: PromitRGB on Windows and Linux, the licence
+# allow-list, and a full Windows build with our OpenRGB fork, packaged as it would be
+# released (kept as a workflow artifact for a week).
+
 name: CI
-on: [push, pull_request]
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+  windows:
+    name: PromitRGB (Windows)
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-features --all-targets -- -D warnings
-      - run: cargo test --workspace --all-features
-  licences:
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-windows-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-windows-
+      - name: Build, lint and test
+        shell: pwsh
+        run: scripts/build.ps1 -SkipOpenRGB -Check -CargoProfile debug
+
+  linux:
+    name: PromitRGB (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GPUI's system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev \
+            libxcb1-dev libfontconfig-dev libfreetype-dev libvulkan-dev libasound2-dev \
+            libssl-dev libzstd-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-linux-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-linux-
+      - name: Build, lint and test
+        shell: pwsh
+        run: scripts/build.ps1 -Check -CargoProfile debug
+
+  licenses:
+    name: Licences and sources
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check licenses bans sources
+
+  bundle:
+    name: Windows bundle (with OpenRGB)
+    runs-on: windows-latest
+    needs: windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          arch: win64_msvc2022_64
+          cache: true
+      - name: Install jom (parallel make for MSVC)
+        run: choco install jom -y --no-progress
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-bundle-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-bundle-
+      - name: Build and package
+        shell: pwsh
+        run: scripts/build.ps1 -Package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PromitRGB-windows-x64
+          path: dist/*.zip
+          retention-days: 7

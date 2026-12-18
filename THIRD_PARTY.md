@@ -18,4 +18,10 @@ None yet. Each LGPL dependency added must be listed here with its version, licen
 
 ## OpenRGB
 
-PromitRGB doesn't include or link any OpenRGB code (GPL-2.0-or-later). It talks to a separately installed OpenRGB over the network, using a protocol client written from OpenRGB's published SDK documentation.
+PromitRGB doesn't include or link any OpenRGB code (GPL-2.0-or-later). It talks to OpenRGB over the network, using a protocol client written from OpenRGB's published SDK documentation.
+
+Our OpenRGB fork is a git submodule (`openrgb/`), and the Windows release ships a build of it as a separate program in its own `openrgb` folder (mere aggregation under the GPL). To meet the GPL for that binary, the release includes OpenRGB's `LICENSE` and `SOURCE.txt`, which links the exact commit it was built from on the public fork. `scripts/build.ps1 -Package` writes both.
+
+## Licence texts in releases
+
+`scripts/build.ps1 -Package` copies the `LICENSE*`, `COPYING*` and `NOTICE*` files of every Rust dependency built for the release into its `licenses/` folder, along with the Lucide icon licence.

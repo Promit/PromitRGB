@@ -1,0 +1,4 @@
+[submodule "openrgb"]
+	path = openrgb
+	url = https://github.com/Promit/OpenRGB.git
+	branch = promit

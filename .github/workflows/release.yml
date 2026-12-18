@@ -1,0 +1,52 @@
+# Pushing a tag like v0.2.0 builds the Windows bundle (PromitRGB plus our OpenRGB
+# fork), checks it, and publishes it as a draft GitHub release to review and publish
+# by hand. The tag must match the version in Cargo.toml.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: Windows bundle
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Tag matches Cargo.toml
+        shell: pwsh
+        run: |
+          $toml = Get-Content Cargo.toml -Raw
+          if ($toml -notmatch '(?ms)^\[workspace\.package\].*?^version\s*=\s*"([^"]+)"') { throw "no version" }
+          if ("v$($Matches[1])" -ne "${{ github.ref_name }}") {
+            throw "tag ${{ github.ref_name }} doesn't match Cargo.toml version $($Matches[1])"
+          }
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          arch: win64_msvc2022_64
+          cache: true
+      - name: Install jom (parallel make for MSVC)
+        run: choco install jom -y --no-progress
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --locked
+      - name: Build, check and package
+        shell: pwsh
+        run: scripts/build.ps1 -Check -Package
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: dist/*.zip
+          generate_release_notes: true

@@ -69,10 +69,23 @@ pub fn is_listening(addr: SocketAddr) -> bool {
     orgb_client::probe(addr, Duration::from_millis(300))
 }
 
-/// Where OpenRGB is usually installed, most likely first.
+/// Where OpenRGB is usually installed, most likely first. The copy bundled with
+/// PromitRGB (an `openrgb` folder next to its executable, as the build script and the
+/// release zip lay it out) comes before any installed one.
 pub fn candidate_paths() -> Vec<PathBuf> {
     let mut out = Vec::new();
     let env = |k: &str| std::env::var_os(k).map(PathBuf::from);
+    let exe_name = if cfg!(windows) {
+        "OpenRGB.exe"
+    } else {
+        "openrgb"
+    };
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(PathBuf::from))
+    {
+        out.push(dir.join("openrgb").join(exe_name));
+    }
     if cfg!(windows) {
         for base in [env("ProgramFiles"), env("ProgramFiles(x86)")]
             .into_iter()
@@ -95,13 +108,8 @@ pub fn candidate_paths() -> Vec<PathBuf> {
         out.push(PathBuf::from("/usr/local/bin/openrgb"));
     }
     // Then anything named OpenRGB on PATH.
-    let exe = if cfg!(windows) {
-        "OpenRGB.exe"
-    } else {
-        "openrgb"
-    };
     if let Some(path) = std::env::var_os("PATH") {
-        out.extend(std::env::split_paths(&path).map(|d| d.join(exe)));
+        out.extend(std::env::split_paths(&path).map(|d| d.join(exe_name)));
     }
     out
 }
