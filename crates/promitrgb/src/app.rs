@@ -130,6 +130,12 @@ pub struct PromitApp {
     pub setting_edit: Option<crate::device_settings::SettingEdit>,
     pub setting_input: Entity<InputState>,
     _setting_input: Subscription,
+    /// The LED count field for a resizable zone, the zone it shows, and why the last
+    /// number typed was refused.
+    pub zone_size_input: Entity<InputState>,
+    _zone_size_input: Subscription,
+    pub zone_size_target: Option<crate::zone_size::ZoneSizeTarget>,
+    pub zone_size_error: Option<String>,
     /// The keyboard's geometry last frame, and a drag selection in progress.
     pub board: crate::drag_select::BoardGeometry,
     pub drag: Option<crate::drag_select::Drag>,
@@ -255,6 +261,12 @@ impl PromitApp {
                 app.commit_device_setting(cx);
             }
         });
+        let zone_size_input = cx.new(|cx| InputState::new(window, cx));
+        let zone_size_sub = cx.subscribe(&zone_size_input, |app, _, ev: &InputEvent, cx| {
+            if matches!(ev, InputEvent::PressEnter { .. }) {
+                app.commit_zone_size(cx);
+            }
+        });
         let address_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(Settings::default().server_address)
@@ -307,6 +319,10 @@ impl PromitApp {
             setting_edit: None,
             setting_input,
             _setting_input: setting_input_sub,
+            zone_size_input,
+            _zone_size_input: zone_size_sub,
+            zone_size_target: None,
+            zone_size_error: None,
             board: Default::default(),
             layout_files: promitrgb_core::layout_file::LayoutFiles::load(
                 &promitrgb_core::layout_file::LayoutFiles::dir(

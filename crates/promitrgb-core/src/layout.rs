@@ -52,6 +52,8 @@ impl KeyRect {
 pub struct Block {
     /// The zone's name, drawn in the top [`CAPTION_HEIGHT`] of the block.
     pub caption: String,
+    /// The zone it shows, as an index into the controller's zones.
+    pub zone: usize,
     /// The block's keys, as a range of [`DeviceLayout::keys`].
     pub keys: std::ops::Range<usize>,
     /// Bounds in key units, caption included.
@@ -594,6 +596,7 @@ impl LayoutSource for MatrixGrid {
             if captioned {
                 out.blocks.push(Block {
                     caption: z.name.clone(),
+                    zone: zi,
                     keys: first..out.keys.len(),
                     x: 0.,
                     y: y0,
@@ -653,7 +656,7 @@ const NAMED_LIGHT_GAP: f32 = 0.25;
 
 /// Everything without a matrix map. Each zone is a strip wrapped at [`STRIP_WRAP`] LEDs,
 /// captioned with its name when there are several (so the page shows one zone at a
-/// time); zones with no LEDs are left out. A device whose zones are all single lights (a
+/// time); zones with no LEDs are left out unless they can be resized. A device whose zones are all single lights (a
 /// graphics card's logos) is one row of lights, each named.
 #[derive(Debug, Clone, Copy)]
 pub struct LedStrip;
@@ -667,8 +670,9 @@ impl LayoutSource for LedStrip {
             wrapped_strip(&mut out, device, 0, c.leds.len(), 0.);
             return Some(out.finish("LED strip"));
         }
+        // Empty zones are left out, unless they can be sized (so they can grow again).
         let zones: Vec<usize> = (0..c.zones.len())
-            .filter(|&zi| c.zones[zi].leds_count > 0)
+            .filter(|&zi| c.zones[zi].leds_count > 0 || c.zone_resizable(zi))
             .collect();
         if zones.iter().all(|&zi| c.zones[zi].leds_count == 1) {
             let mut x = 0.;
@@ -704,6 +708,7 @@ impl LayoutSource for LedStrip {
             if captioned {
                 out.blocks.push(Block {
                     caption: z.name.clone(),
+                    zone: zi,
                     keys: first..out.keys.len(),
                     x: 0.,
                     y: y0,

@@ -573,6 +573,56 @@ impl Controller {
         }
     }
 
+    /// Whether the user may set how many LEDs zone `zone` has (a header with a strip of
+    /// any length on it). Sizes must be within its `leds_min..=leds_max`.
+    pub fn zone_resizable(&self, zone: usize) -> bool {
+        self.zones.get(zone).is_some_and(|z| {
+            z.flags.intersects(
+                ZoneFlags::MANUALLY_CONFIGURABLE_SIZE
+                    | ZoneFlags::MANUALLY_CONFIGURABLE_SIZE_EFFECTS_ONLY,
+            )
+        })
+    }
+
+    /// Gives zone `zone` `size` LEDs, as a server does on a resize: LEDs are added
+    /// (black, named "<zone>, LED n") or removed at the zone's end, and the zone is
+    /// marked as sized by the user. Does nothing to a zone that isn't resizable or for a
+    /// size outside its limits; returns whether it changed.
+    pub fn resize_zone(&mut self, zone: usize, size: u32) -> bool {
+        if !self.zone_resizable(zone) {
+            return false;
+        }
+        let z = &self.zones[zone];
+        if size < z.leds_min || size > z.leds_max {
+            return false;
+        }
+        let start = self.zone_start_indices()[zone];
+        let old = z.leds_count as usize;
+        let new = size as usize;
+        let end = (start + old).min(self.leds.len());
+        let name = z.name.clone();
+        if new < old {
+            self.leds.drain((start + new).min(end)..end);
+            let cend = (start + old).min(self.colors.len());
+            self.colors.drain((start + new).min(cend)..cend);
+        } else {
+            let at = end;
+            let added: Vec<Led> = (old..new)
+                .map(|k| Led {
+                    name: format!("{name}, LED {}", k + 1),
+                })
+                .collect();
+            self.leds.splice(at..at, added);
+            let cat = (start + old).min(self.colors.len());
+            self.colors
+                .splice(cat..cat, std::iter::repeat_n(Color::default(), new - old));
+        }
+        let z = &mut self.zones[zone];
+        z.leds_count = size;
+        z.flags |= ZoneFlags::MANUALLY_CONFIGURED_SIZE;
+        true
+    }
+
     /// Index of the first LED of each zone in `leds` and `colors`. Zones are contiguous
     /// and in order, so this is a running sum of `leds_count`.
     pub fn zone_start_indices(&self) -> Vec<usize> {

@@ -40,6 +40,9 @@ pub enum Command {
         key: String,
         value: serde_json::Value,
     },
+    /// Set how many LEDs a resizable zone has. The server saves it, and some devices
+    /// store it themselves. Explicit user action only.
+    ResizeZone { id: u32, zone: u32, size: u32 },
     /// Ask the server to read the device's settings again, in case its own buttons
     /// changed them. PromitRGB's OpenRGB build rereads on any settings request, so this
     /// sends an empty one; the answer comes back as a device update.
@@ -255,6 +258,7 @@ fn command_device(c: &Command) -> Option<u32> {
         | Command::SetZoneMode { id, .. }
         | Command::SaveMode { id, .. }
         | Command::SetDeviceSetting { id, .. }
+        | Command::ResizeZone { id, .. }
         | Command::RefreshDeviceSettings { id } => Some(*id),
         Command::Refresh
         | Command::Shutdown
@@ -502,6 +506,13 @@ fn apply_to_devices(devices: &mut [Device], cmd: &Command, tx: &Sender<BackendEv
             if let Some(i) = find(devices, *id) {
                 let c = &mut devices[i].controller;
                 c.configuration = crate::device_settings::with_value(&c.configuration, key, value);
+                let _ = tx.send(BackendEvent::DeviceChanged(devices[i].clone()));
+            }
+        }
+        Command::ResizeZone { id, zone, size } => {
+            if let Some(i) = find(devices, *id)
+                && devices[i].controller.resize_zone(*zone as usize, *size)
+            {
                 let _ = tx.send(BackendEvent::DeviceChanged(devices[i].clone()));
             }
         }

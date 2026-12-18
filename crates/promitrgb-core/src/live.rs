@@ -605,6 +605,11 @@ impl Worker {
                 self.refresh_one(client, id);
             }
             // The server answers with a controller update, handled as an event.
+            Command::ResizeZone { id, zone, size } => {
+                log::info!("device {id}: zone {zone} resized to {size} LEDs (user request)");
+                client.resize_zone(id, zone, size)?;
+                self.refresh_one(client, id);
+            }
             Command::RefreshDeviceSettings { id } => {
                 client.set_device_specific_configuration(id, "{}")?
             }

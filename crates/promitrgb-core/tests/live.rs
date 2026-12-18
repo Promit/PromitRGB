@@ -374,3 +374,37 @@ fn drivers_need_settings_access() {
     assert!(wait_for(&backend, &mut store, "drivers", drivers).is_err());
     assert_eq!(server.with_state(|s| s.settings_saves), 0);
 }
+
+#[test]
+fn a_resizable_zone_is_resized_and_the_device_reread() {
+    let board: Controller = MockBackend::parse_devices(include_str!(
+        "../../../fixtures/asrock-x670e.controllers.json"
+    ))
+    .unwrap()
+    .remove(0)
+    .1;
+    let header = board
+        .zones
+        .iter()
+        .position(|z| z.name == "Addressable Header 1")
+        .unwrap();
+    let before = board.leds.len();
+    let server = FakeServer::start(vec![board]);
+    let backend = LiveBackend::spawn(settings_for(server.addr()));
+    let mut store = DeviceStore::default();
+    wait(&backend, &mut store, "devices", |s| s.devices().len() == 1);
+    let id = store.devices()[0].id;
+
+    backend.send(Command::ResizeZone {
+        id,
+        zone: header as u32,
+        size: 12,
+    });
+    wait(&backend, &mut store, "resized", |s| {
+        s.devices()[0].controller.zones[header].leds_count == 12
+    });
+    let c = &store.devices()[0].controller;
+    assert_eq!(c.leds.len(), before - 80 + 12);
+    assert_eq!(c.colors.len(), c.leds.len());
+    server.with_state(|s| assert_eq!(s.resized_zones, vec![(id, header as i32, 12)]));
+}

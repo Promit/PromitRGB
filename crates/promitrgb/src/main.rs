@@ -24,6 +24,7 @@ mod server_settings;
 mod theme;
 mod tools;
 mod ui;
+mod zone_size;
 
 use gpui_kit::*;
 use promitrgb_core::backend::{BackendHandle, MockBackend};

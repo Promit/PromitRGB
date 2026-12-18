@@ -1,6 +1,7 @@
 //! The page for one device: header, then the device drawn with its current colours.
 
 use gpui_kit::component::button::{Button, ButtonGroup, ButtonVariants as _};
+use gpui_kit::component::input::Input;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -119,8 +120,22 @@ pub fn render(
         .copied()
         .unwrap_or(0)
         .min(zone_names.len().saturating_sub(1));
-    let segment_zone = (!zone_names.is_empty()).then_some(zone_tab);
+    // The zone on show: the tab's, or the only one.
+    let shown_zone = match layout.blocks.get(zone_tab) {
+        Some(b) => Some(b.zone),
+        None => (d.controller.zones.len() == 1).then_some(0),
+    };
+    let segment_zone = layout.blocks.get(zone_tab).map(|b| b.zone);
     let layout = layout.block_only(zone_tab);
+    let size_target = shown_zone
+        .filter(|&z| d.controller.zone_resizable(z))
+        .map(|z| crate::zone_size::ZoneSizeTarget {
+            key: d.key.clone(),
+            zone: z,
+            size: d.controller.zones[z].leds_count,
+        });
+    app.sync_zone_size(size_target.clone(), window, cx);
+    let zone_size = size_target.map(|t| zone_size_row(app, d, t.zone, cx));
     let zone_tabs = (zone_names.len() > 1).then(|| {
         let key = d.key.clone();
         let this = cx.entity().downgrade();
@@ -323,10 +338,22 @@ pub fn render(
         .child(super::preset_bar::render(app, d, cx))
         .child(super::mode_bar::render(app, d, cx))
         .children(zone_tabs)
+        .children(zone_size)
         .when(editable, |p| {
             p.children(segment_buttons(d, segment_zone, physical, &selection, cx))
         })
-        .child(div().flex().justify_center().child(board))
+        .map(|p| {
+            if layout.keys.is_empty() {
+                p.child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.muted_foreground)
+                        .child("No LEDs in this zone. Set how many are connected above."),
+                )
+            } else {
+                p.child(div().flex().justify_center().child(board))
+            }
+        })
         .when(editable || app.mode_color_slot().is_some(), |s| {
             s.child(super::palette::render(app, d, cx))
         })
@@ -430,4 +457,53 @@ fn layout_file_actions(
                 .xsmall()
                 .on_click(cx.listener(|app, _, _, cx| app.reload_layout_files(cx))),
         )
+}
+
+/// The LED count of a resizable zone: a field, "Set", the allowed range and what a
+/// change does.
+fn zone_size_row(
+    app: &PromitApp,
+    d: &Device,
+    zone: usize,
+    cx: &mut Context<PromitApp>,
+) -> AnyElement {
+    let theme = cx.theme().clone();
+    let z = &d.controller.zones[zone];
+    h_flex()
+        .gap_2()
+        .items_center()
+        .child(
+            div()
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .child("LEDs connected"),
+        )
+        .child(
+            div()
+                .w(px(72.))
+                .child(Input::new(&app.zone_size_input).small()),
+        )
+        .child(
+            Button::new("zone-size-set")
+                .label("Set")
+                .small()
+                .outline()
+                .on_click(cx.listener(|app, _, _, cx| app.commit_zone_size(cx))),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(if app.zone_size_error.is_some() {
+                    theme.danger
+                } else {
+                    theme.muted_foreground
+                })
+                .child(app.zone_size_error.clone().unwrap_or_else(|| {
+                    format!(
+                        "{} to {}. OpenRGB keeps this size; some devices also store it themselves.",
+                        z.leds_min, z.leds_max
+                    )
+                })),
+        )
+        .into_any_element()
 }

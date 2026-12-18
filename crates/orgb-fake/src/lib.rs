@@ -67,6 +67,8 @@ impl Default for FakeConfig {
 pub struct State {
     /// `(unique ID, controller)` in list order.
     pub controllers: Vec<(u32, Controller)>,
+    /// Every zone resize asked for: `(device, zone, size)`.
+    pub resized_zones: Vec<(u32, i32, i32)>,
     /// Every packet received, from all clients, in arrival order.
     pub received: Vec<ClientPacket>,
     /// Packets written to the device's onboard memory (SaveMode).
@@ -496,6 +498,24 @@ fn handle(inner: &Inner, packet: &ClientPacket) -> Vec<(bool, ServerPacket)> {
             }
             z.active_mode = *mode_idx;
             changed(&mut st, *dev_id, UpdateReason::UpdateMode);
+        }
+        P::ResizeZone {
+            dev_id,
+            zone,
+            new_size,
+        } => {
+            st.resized_zones.push((*dev_id, *zone, *new_size));
+            let Some(c) = st.controller_mut(*dev_id) else {
+                return invalid(
+                    *dev_id,
+                    PacketId::RgbControllerResizeZone,
+                    AckStatus::ErrorInvalidId,
+                );
+            };
+            // Like OpenRGB: sizes it can't use are ignored, not refused.
+            if *zone >= 0 && *new_size >= 0 && c.resize_zone(*zone as usize, *new_size as u32) {
+                changed(&mut st, *dev_id, UpdateReason::ConfigureZone);
+            }
         }
         _ => {}
     }

@@ -405,6 +405,18 @@ impl Client {
         })
     }
 
+    /// Sets how many LEDs a resizable zone has. The server saves the size in its own
+    /// configuration, and some devices also store it themselves (the ASRock Polychrome
+    /// boards rewrite their LED-count table), so only call this on an explicit user
+    /// action. The server announces the new shape with a controller update.
+    pub fn resize_zone(&self, dev_id: u32, zone: u32, size: u32) -> Result<()> {
+        self.send(&ClientPacket::ResizeZone {
+            dev_id,
+            zone: zone as i32,
+            new_size: size as i32,
+        })
+    }
+
     /// Sends new values for some of a device's device-specific settings, as a JSON
     /// object of key to value (protocol 6). The server keeps only keys its schema
     /// lists, applies them, and announces the change with `SIGNALUPDATE`.
