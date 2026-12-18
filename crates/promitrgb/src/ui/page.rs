@@ -220,10 +220,20 @@ fn window_section(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoElem
                 .text_color(cx.theme().muted_foreground)
                 .child(if tray {
                     "Presets are kept on devices while the window is closed. \
-                     Quit from the tray icon's menu."
+                     Quit here or from the tray icon's menu."
                 } else {
                     "No system tray was found, so closing the window quits."
                 }),
+        )
+        .child(
+            h_flex().child(
+                Button::new("quit-app")
+                    .label("Quit PromitRGB")
+                    .icon(icon("icons/power.svg"))
+                    .small()
+                    .outline()
+                    .on_click(|_, _, cx| cx.quit()),
+            ),
         )
 }
 

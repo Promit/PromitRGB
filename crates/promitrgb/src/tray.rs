@@ -91,8 +91,7 @@ const ICON_SIZE: u32 = 32;
 /// around a grey gear.
 pub const MARK_SVG: &[u8] = include_bytes!("../assets/promitrgb.svg");
 
-/// The mark as `size` x `size` straight (not premultiplied) RGBA.
-pub fn icon_rgba(size: u32) -> Vec<u8> {
+fn render_mark(size: u32) -> resvg::tiny_skia::Pixmap {
     let tree = resvg::usvg::Tree::from_data(MARK_SVG, &resvg::usvg::Options::default())
         .expect("the mark is valid SVG");
     let mut pixmap = resvg::tiny_skia::Pixmap::new(size, size).expect("non-zero size");
@@ -103,6 +102,11 @@ pub fn icon_rgba(size: u32) -> Vec<u8> {
         &mut pixmap.as_mut(),
     );
     pixmap
+}
+
+/// The mark as `size` x `size` straight (not premultiplied) RGBA.
+pub fn icon_rgba(size: u32) -> Vec<u8> {
+    render_mark(size)
         .pixels()
         .iter()
         .flat_map(|p| {
@@ -112,9 +116,65 @@ pub fn icon_rgba(size: u32) -> Vec<u8> {
         .collect()
 }
 
+/// The sizes in `assets/promitrgb.ico`: the taskbar, title bar, Alt+Tab and Explorer
+/// at the usual scalings.
+#[cfg(test)]
+const ICO_SIZES: [u32; 8] = [16, 20, 24, 32, 40, 48, 64, 256];
+
+/// The mark as a Windows `.ico` with one PNG image per size (Windows Vista and later
+/// read PNG images in icons).
+#[cfg(test)]
+fn ico_file() -> Vec<u8> {
+    let images: Vec<(u32, Vec<u8>)> = ICO_SIZES
+        .iter()
+        .map(|&s| (s, render_mark(s).encode_png().expect("PNG encodes")))
+        .collect();
+    let count = images.len() as u16;
+    let mut out = Vec::new();
+    // ICONDIR: reserved, type 1 (icon), count.
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&count.to_le_bytes());
+    let mut offset = 6 + 16 * u32::from(count);
+    for (size, png) in &images {
+        // ICONDIRENTRY: width and height (0 means 256), colours, reserved, planes, bits,
+        // byte count, offset.
+        let side = if *size >= 256 { 0 } else { *size as u8 };
+        out.extend_from_slice(&[side, side, 0, 0]);
+        out.extend_from_slice(&1u16.to_le_bytes());
+        out.extend_from_slice(&32u16.to_le_bytes());
+        out.extend_from_slice(&(png.len() as u32).to_le_bytes());
+        out.extend_from_slice(&offset.to_le_bytes());
+        offset += png.len() as u32;
+    }
+    for (_, png) in images {
+        out.extend_from_slice(&png);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const ICO_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/promitrgb.ico");
+
+    /// The exe's icon is made from the SVG; regenerate it with
+    /// `cargo test -p promitrgb write_ico_file -- --ignored` after changing the mark.
+    #[test]
+    fn the_ico_file_matches_the_mark() {
+        let saved = std::fs::read(ICO_PATH).expect("assets/promitrgb.ico exists");
+        assert!(
+            saved == ico_file(),
+            "assets/promitrgb.ico is out of date: run the write_ico_file test"
+        );
+    }
+
+    #[test]
+    #[ignore]
+    fn write_ico_file() {
+        std::fs::write(ICO_PATH, ico_file()).unwrap();
+    }
 
     fn pixel(px: &[u8], size: u32, x: u32, y: u32) -> [u8; 4] {
         let i = ((y * size + x) * 4) as usize;

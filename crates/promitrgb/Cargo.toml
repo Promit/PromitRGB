@@ -21,6 +21,10 @@ resvg = "0.49"
 # The tray icon. No GTK on Linux: the ksni backend talks to the tray over D-Bus.
 tray-icon = { version = "0.28", default-features = false }
 
+[build-dependencies]
+# Puts the icon in the Windows exe (the taskbar and Explorer read it from there).
+embed-resource = "3"
+
 [target.'cfg(target_os = "linux")'.dependencies]
 tray-icon = { version = "0.28", default-features = false, features = ["ksni"] }
 

@@ -27,6 +27,10 @@ const OWN: &[(&str, &[u8])] = &[
         include_bytes!("../assets/icons/headphones.svg"),
     ),
     (
+        "icons/power.svg",
+        include_bytes!("../assets/icons/power.svg"),
+    ),
+    (
         "icons/keyboard.svg",
         include_bytes!("../assets/icons/keyboard.svg"),
     ),
