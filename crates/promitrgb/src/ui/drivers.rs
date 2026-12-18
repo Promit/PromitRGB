@@ -36,6 +36,10 @@ enum Row {
         open: bool,
         on: usize,
         total: usize,
+        /// The brand's drivers in the current view and search: what its switch changes.
+        shown: Vec<String>,
+        /// Whether all of `shown` are on.
+        all_on: bool,
     },
     Driver {
         name: String,
@@ -101,7 +105,10 @@ fn driver_list(app: &PromitApp, list: &[Driver], cx: &mut Context<PromitApp>) ->
             continue;
         }
         let open = state.is_open(&brand.name, searching);
+        let all_on = shown.iter().all(|d| state.is_on(d));
         rows.push(Row::Brand {
+            shown: shown.iter().map(|d| d.name.clone()).collect(),
+            all_on,
             name: brand.name.clone(),
             open,
             on: brand
@@ -120,42 +127,58 @@ fn driver_list(app: &PromitApp, list: &[Driver], cx: &mut Context<PromitApp>) ->
         }
     }
 
-    // The drivers listed under open brands: what the bulk buttons change.
-    let shown: Vec<(String, bool)> = rows
-        .iter()
-        .filter_map(|r| match r {
-            Row::Driver { name, on, .. } => Some((name.clone(), *on)),
-            Row::Brand { .. } => None,
+    // Every driver in the view and search, closed brands included: what the "All"
+    // switch changes. On only when all of them are; switching it when some are off
+    // turns them all on.
+    let mut all: Vec<String> = Vec::new();
+    let mut all_on = true;
+    let mut brand_names: Vec<String> = Vec::new();
+    let mut any_open = false;
+    for r in &rows {
+        if let Row::Brand {
+            name,
+            shown,
+            all_on: brand_on,
+            open,
+            ..
+        } = r
+        {
+            all.extend(shown.iter().cloned());
+            all_on &= *brand_on;
+            brand_names.push(name.clone());
+            any_open |= *open;
+        }
+    }
+    let all_on = all_on && !all.is_empty();
+    let this = cx.entity().downgrade();
+    let label = if searching || !state.show_all {
+        format!("All matching ({})", all.len())
+    } else {
+        format!("All ({})", all.len())
+    };
+    let bulk = Switch::new("drivers-all-shown")
+        .small()
+        .label(label)
+        .checked(all_on)
+        .disabled(state.busy || all.is_empty())
+        .on_click(move |on: &bool, _, cx| {
+            let on = *on;
+            this.update(cx, |app, cx| app.set_drivers(&all, on, cx))
+                .ok();
+        });
+    let expand = Button::new("drivers-expand")
+        .small()
+        .ghost()
+        .icon(IconName::ChevronsUpDown)
+        .label(if any_open {
+            "Collapse all"
+        } else {
+            "Expand all"
         })
-        .collect();
-    let to_on: Vec<String> = shown
-        .iter()
-        .filter(|(_, on)| !on)
-        .map(|(n, _)| n.clone())
-        .collect();
-    let to_off: Vec<String> = shown
-        .iter()
-        .filter(|(_, on)| *on)
-        .map(|(n, _)| n.clone())
-        .collect();
-    let bulk = h_flex()
-        .gap_1()
-        .child(
-            Button::new("drivers-all-on")
-                .label(format!("Turn on shown ({})", to_on.len()))
-                .small()
-                .outline()
-                .disabled(state.busy || to_on.is_empty())
-                .on_click(cx.listener(move |app, _, _, cx| app.set_drivers(&to_on, true, cx))),
-        )
-        .child(
-            Button::new("drivers-all-off")
-                .label(format!("Turn off shown ({})", to_off.len()))
-                .small()
-                .outline()
-                .disabled(state.busy || to_off.is_empty())
-                .on_click(cx.listener(move |app, _, _, cx| app.set_drivers(&to_off, false, cx))),
-        );
+        .disabled(brand_names.is_empty())
+        .on_click(cx.listener(move |app, _, _, cx| {
+            app.open_brands(&brand_names, !any_open, searching, cx)
+        }));
 
     let filter = ButtonGroup::new("driver-filter")
         .outline()
@@ -255,7 +278,7 @@ fn driver_list(app: &PromitApp, list: &[Driver], cx: &mut Context<PromitApp>) ->
                 )
                 .child(filter)
                 .child(div().flex_1())
-                .child(bulk),
+                .child(expand),
         )
         .children(actions)
         .child(
@@ -264,6 +287,15 @@ fn driver_list(app: &PromitApp, list: &[Driver], cx: &mut Context<PromitApp>) ->
                 .border_color(theme.border)
                 .rounded(theme.radius)
                 .bg(theme.background)
+                .child(
+                    h_flex()
+                        .h(ROW_HEIGHT + px(4.))
+                        .px_2()
+                        .items_center()
+                        .border_b_1()
+                        .border_color(theme.border)
+                        .child(bulk),
+                )
                 .child(content),
         )
 }
@@ -282,14 +314,25 @@ fn row(ix: usize, row: &Row, busy: bool, this: WeakEntity<PromitApp>, cx: &mut A
             open,
             on,
             total,
+            shown,
+            all_on,
         } => {
             let brand = name.clone();
+            let drivers = shown.clone();
+            let set = this.clone();
             let count = if *on > 0 {
                 format!("{on} of {total} on")
             } else {
                 total.to_string()
             };
-            base.id(("driver-brand", ix))
+            // The switch sits outside the part that opens and closes the brand.
+            let header = h_flex()
+                .id(("driver-brand", ix))
+                .flex_1()
+                .h_full()
+                .px_1()
+                .gap_2()
+                .items_center()
                 .cursor_pointer()
                 .rounded(theme.radius)
                 .hover(|s| s.bg(theme.secondary))
@@ -316,12 +359,24 @@ fn row(ix: usize, row: &Row, busy: bool, this: WeakEntity<PromitApp>, cx: &mut A
                 )
                 .on_click(move |_, _, cx| {
                     this.update(cx, |app, cx| app.toggle_brand(&brand, cx)).ok();
-                })
-                .into_any_element()
+                });
+            base.child(
+                Switch::new(("driver-brand-switch", ix))
+                    .small()
+                    .checked(*all_on)
+                    .disabled(busy)
+                    .on_click(move |on: &bool, _, cx| {
+                        let on = *on;
+                        set.update(cx, |app, cx| app.set_drivers(&drivers, on, cx))
+                            .ok();
+                    }),
+            )
+            .child(header)
+            .into_any_element()
         }
         Row::Driver { name, on, changed } => {
             let driver = name.clone();
-            base.pl(px(30.))
+            base.pl(px(56.))
                 .child(
                     Switch::new(("driver", ix))
                         .small()

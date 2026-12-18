@@ -146,6 +146,23 @@ impl PromitApp {
         cx.notify();
     }
 
+    /// Opens or closes every listed brand.
+    pub fn open_brands(
+        &mut self,
+        brands: &[String],
+        open: bool,
+        searching: bool,
+        cx: &mut Context<Self>,
+    ) {
+        for brand in brands {
+            if self.drivers.is_open(brand, searching) != open && !self.drivers.toggled.remove(brand)
+            {
+                self.drivers.toggled.insert(brand.clone());
+            }
+        }
+        cx.notify();
+    }
+
     /// The search changed: brands go back to how the view shows them, from the top.
     pub fn driver_search_changed(&mut self, cx: &mut Context<Self>) {
         self.drivers.toggled.clear();
