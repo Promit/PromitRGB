@@ -110,6 +110,8 @@ pub fn render(
     let available = window.viewport_size().width
         - super::side_panel::width(app, window)
         - size::PAGE_PADDING * 2.;
+    // Several zones: as many side by side as fit at a comfortable key size.
+    let layout = layout.wrapped((available - size::KEYBOARD_PADDING * 2.) / size::BLOCK_UNIT);
     let unit = unit_for(&layout, available);
     let colors = app.display_colors(d);
     let selection = app

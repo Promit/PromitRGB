@@ -7,7 +7,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use promitrgb_core::Color;
 use promitrgb_core::device::Device;
-use promitrgb_core::layout::DeviceLayout;
+use promitrgb_core::layout::{CAPTION_HEIGHT, DeviceLayout};
 
 use super::style::{DeviceColors, led, size};
 
@@ -17,7 +17,13 @@ pub fn unit_for(layout: &DeviceLayout, available: Pixels) -> Pixels {
         return size::KEY_UNIT_MAX;
     }
     let fit = (available - size::KEYBOARD_PADDING * 2.) / layout.width;
-    fit.clamp(size::KEY_UNIT_MIN, size::KEY_UNIT_MAX)
+    // Captioned zones were packed for BLOCK_UNIT: don't blow them up to fill the width.
+    let max = if layout.blocks.is_empty() {
+        size::KEY_UNIT_MAX
+    } else {
+        size::BLOCK_UNIT
+    };
+    fit.clamp(size::KEY_UNIT_MIN, max)
 }
 
 /// Relative brightness, 0..1, for choosing a readable label colour.
@@ -75,6 +81,25 @@ impl KeyboardView<'_> {
                     .top(size::KEYBOARD_PADDING)
                     .w(u * self.layout.width)
                     .h(u * self.layout.height),
+            );
+        }
+        for (i, b) in self.layout.blocks.iter().enumerate() {
+            board = board.child(
+                div()
+                    .id(("block-caption", i))
+                    .absolute()
+                    .left(size::KEYBOARD_PADDING + u * b.x)
+                    .top(size::KEYBOARD_PADDING + u * b.y)
+                    .w(u * b.w)
+                    .h(u * CAPTION_HEIGHT)
+                    .flex()
+                    .items_center()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_size((u * 0.36).clamp(px(11.), px(14.)))
+                    .text_color(t.key_label)
+                    .child(b.caption.clone()),
             );
         }
         let key_opacity = self.layout.key_opacity;

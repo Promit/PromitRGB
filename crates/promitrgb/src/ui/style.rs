@@ -55,6 +55,8 @@ pub mod size {
     /// Keyboard view: pixels per key unit, scaled to fit between these.
     pub const KEY_UNIT_MIN: Pixels = px(26.);
     pub const KEY_UNIT_MAX: Pixels = px(58.);
+    /// Devices drawn as several captioned zones: the key size their rows are packed for.
+    pub const BLOCK_UNIT: Pixels = px(30.);
     /// Space between keys, as a fraction of a key unit.
     pub const KEY_GAP_FRACTION: f32 = 0.08;
     pub const KEY_RADIUS: Pixels = px(5.);

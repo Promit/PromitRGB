@@ -7,7 +7,9 @@
 //!    OpenRGB's common key names ("Key: Escape", "Key: Number Pad 7"...). Extra keys
 //!    (G-keys, media keys, logo, lighting) are placed around it by name. This is what
 //!    makes a keyboard look like a keyboard rather than a grid.
-//! 2. [`MatrixGrid`]: any zone with a matrix map, one cell per matrix position.
+//! 2. [`MatrixGrid`]: any zone with a matrix map, one cell per matrix position. A device
+//!    with several zones gets one captioned [`Block`] per zone, which the view packs into
+//!    rows to fit its width ([`DeviceLayout::wrapped`]).
 //! 3. [`LedStrip`]: everything else, one row per zone.
 //!
 //! Later, user layout files (an image plus key rectangles) become another source ahead of
@@ -44,10 +46,33 @@ impl KeyRect {
     }
 }
 
+/// One zone of a multi-zone layout: a caption over its keys, moved as a unit when the
+/// layout is wrapped to fit a width.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Block {
+    /// The zone's name, drawn in the top [`CAPTION_HEIGHT`] of the block.
+    pub caption: String,
+    /// The block's keys, as a range of [`DeviceLayout::keys`].
+    pub keys: std::ops::Range<usize>,
+    /// Bounds in key units, caption included.
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+/// Height of a block's caption, in key units.
+pub const CAPTION_HEIGHT: f32 = 0.8;
+/// Space between blocks side by side, and between rows of blocks, in key units.
+const BLOCK_GAP_X: f32 = 1.;
+const BLOCK_GAP_Y: f32 = 0.5;
+
 /// How a device is drawn.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeviceLayout {
     pub keys: Vec<KeyRect>,
+    /// Captioned groups of keys (one per zone), when the device has several zones.
+    pub blocks: Vec<Block>,
     /// Size of the bounding box, in key units.
     pub width: f32,
     pub height: f32,
@@ -68,6 +93,7 @@ impl Default for DeviceLayout {
     fn default() -> Self {
         Self {
             keys: Vec::new(),
+            blocks: Vec::new(),
             width: 0.,
             height: 0.,
             hidden: Vec::new(),
@@ -86,18 +112,64 @@ impl DeviceLayout {
     }
 
     fn finish(mut self, source: &'static str) -> Self {
-        let min_x = self.keys.iter().map(|k| k.x).fold(f32::INFINITY, f32::min);
-        let min_y = self.keys.iter().map(|k| k.y).fold(f32::INFINITY, f32::min);
+        let rects = || {
+            self.keys
+                .iter()
+                .map(|k| (k.x, k.y))
+                .chain(self.blocks.iter().map(|b| (b.x, b.y)))
+        };
+        let min_x = rects().map(|r| r.0).fold(f32::INFINITY, f32::min);
+        let min_y = rects().map(|r| r.1).fold(f32::INFINITY, f32::min);
         if min_x.is_finite() {
             for k in &mut self.keys {
                 k.x -= min_x;
                 k.y -= min_y;
             }
+            for b in &mut self.blocks {
+                b.x -= min_x;
+                b.y -= min_y;
+            }
         }
-        self.width = self.keys.iter().map(|k| k.x + k.w).fold(0., f32::max);
-        self.height = self.keys.iter().map(|k| k.y + k.h).fold(0., f32::max);
+        self.measure();
         self.source = source;
         self
+    }
+
+    fn measure(&mut self) {
+        let keys = self.keys.iter().map(|k| (k.x + k.w, k.y + k.h));
+        let blocks = self.blocks.iter().map(|b| (b.x + b.w, b.y + b.h));
+        let ends: Vec<(f32, f32)> = keys.chain(blocks).collect();
+        self.width = ends.iter().map(|e| e.0).fold(0., f32::max);
+        self.height = ends.iter().map(|e| e.1).fold(0., f32::max);
+    }
+
+    /// The blocks packed left to right into rows no wider than `max_width` key units
+    /// (a block wider than that gets a row of its own). Layouts without blocks are
+    /// returned as they are.
+    pub fn wrapped(&self, max_width: f32) -> DeviceLayout {
+        let mut out = self.clone();
+        if self.blocks.is_empty() {
+            return out;
+        }
+        let (mut x, mut y, mut row_h) = (0f32, 0f32, 0f32);
+        for (bi, b) in self.blocks.iter().enumerate() {
+            if x > 0. && x + b.w > max_width {
+                x = 0.;
+                y += row_h + BLOCK_GAP_Y;
+                row_h = 0.;
+            }
+            let (dx, dy) = (x - b.x, y - b.y);
+            for k in &mut out.keys[b.keys.clone()] {
+                k.x += dx;
+                k.y += dy;
+            }
+            out.blocks[bi].x = x;
+            out.blocks[bi].y = y;
+            x += b.w + BLOCK_GAP_X;
+            row_h = row_h.max(b.h);
+        }
+        out.measure();
+        out
     }
 }
 
@@ -176,6 +248,13 @@ pub fn short_label(name: &str) -> String {
         other => {
             if let Some(rest) = other.strip_prefix("Number Pad ") {
                 return rest.to_string();
+            }
+            // OpenRGB's generic "LED 12": the number is the useful part.
+            if let Some(n) = other.strip_prefix("LED ")
+                && n.chars().all(|c| c.is_ascii_digit())
+                && !n.is_empty()
+            {
+                return n.to_string();
             }
             other
         }
@@ -372,7 +451,8 @@ fn place_extras(out: &mut DeviceLayout, device: &Device, extras: &[usize], dx: f
 
 // ---- generic fallbacks ----------------------------------------------------------------
 
-/// One cell per matrix map position, zones stacked vertically.
+/// One cell per matrix map position, zones stacked vertically. With more than one zone,
+/// each zone is a block captioned with its name.
 #[derive(Debug, Clone, Copy)]
 pub struct MatrixGrid;
 
@@ -387,20 +467,35 @@ impl LayoutSource for MatrixGrid {
             return None;
         }
         let starts = c.zone_start_indices();
+        let captioned = c.zones.len() > 1;
+        let caption = if captioned { CAPTION_HEIGHT } else { 0. };
         let mut out = DeviceLayout::default();
         let mut y0 = 0.;
         for (zi, z) in c.zones.iter().enumerate() {
             let start = starts[zi];
-            match &z.matrix_map {
+            let first = out.keys.len();
+            let (w, h) = match &z.matrix_map {
                 Some(m) if z.kind == ZoneType::Matrix => {
-                    grid(&mut out, device, m, start, y0);
-                    y0 += m.height as f32 + 0.5;
+                    grid(&mut out, device, m, start, y0 + caption);
+                    (m.width as f32, m.height as f32)
                 }
                 _ => {
-                    strip(&mut out, device, start, z.leds_count as usize, y0);
-                    y0 += 1.5;
+                    let n = z.leds_count as usize;
+                    strip(&mut out, device, start, n, y0 + caption);
+                    (n as f32, 1.)
                 }
+            };
+            if captioned {
+                out.blocks.push(Block {
+                    caption: z.name.clone(),
+                    keys: first..out.keys.len(),
+                    x: 0.,
+                    y: y0,
+                    w,
+                    h: h + caption,
+                });
             }
+            y0 += h + caption + BLOCK_GAP_Y;
         }
         Some(out.finish("matrix map"))
     }

@@ -143,6 +143,7 @@ impl LayoutFile {
         }
         DeviceLayout {
             keys,
+            blocks: Vec::new(),
             width: self.width,
             height: self.height,
             hidden: (0..leds.len()).filter(|&i| !used[i]).collect(),
