@@ -18,12 +18,19 @@ async-channel = "2"
 interprocess = "2"
 # Renders the app's mark (an SVG) for the tray. GPUI already uses it.
 resvg = "0.49"
+# Start at sign-in: the Run key, a LaunchAgent, or an XDG autostart file.
+auto-launch = "0.6"
 # The tray icon. No GTK on Linux: the ksni backend talks to the tray over D-Bus.
 tray-icon = { version = "0.28", default-features = false }
 
 [build-dependencies]
 # Puts the icon in the Windows exe (the taskbar and Explorer read it from there).
 embed-resource = "3"
+
+[target.'cfg(windows)'.dependencies]
+# Tidies Task Manager's on/off value when the sign-in entry is removed (auto-launch
+# leaves it). The version auto-launch uses.
+windows-registry = "0.6"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 tray-icon = { version = "0.28", default-features = false, features = ["ksni"] }

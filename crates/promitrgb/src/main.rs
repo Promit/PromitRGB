@@ -1,6 +1,6 @@
 //! PromitRGB: a desktop app for RGB lighting, built on OpenRGB's SDK.
 //!
-//! Usage: `promitrgb [--mock [controllers.json]] [--new-instance]`
+//! Usage: `promitrgb [--mock [controllers.json]] [--new-instance] [--background]`
 //!
 //! Normally PromitRGB connects to the OpenRGB server at the address in settings, starting
 //! OpenRGB if none is running. `--mock` serves devices from a `promitrgb-dump`
@@ -8,13 +8,15 @@
 //! without hardware.
 //!
 //! Only one live PromitRGB runs per user: launching it again shows the running one.
-//! `--new-instance` starts another anyway.
+//! `--new-instance` starts another anyway. `--background` starts in the tray without
+//! opening the window (how the start-at-sign-in entry runs it).
 
 // No console window on Windows release builds.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;
 mod assets;
+mod autostart;
 mod device_settings;
 mod drag_select;
 mod drivers;
@@ -68,7 +70,9 @@ fn main() {
     // One live PromitRGB at a time: a second launch shows the first one's window. Demo
     // runs, and runs asked for with --new-instance, stand alone.
     let single = live && !args.iter().any(|a| a == "--new-instance");
-    if single && instance::tell_running() {
+    let background = args.iter().any(|a| a == autostart::BACKGROUND_ARG);
+    // A background start finding PromitRGB already running leaves it be.
+    if single && instance::tell_running(!background) {
         return;
     }
     let backend = match args.iter().position(|a| a == "--mock") {
@@ -87,7 +91,7 @@ fn main() {
         init(cx);
         theme::init(cx, &settings);
         cx.bind_keys(app::key_bindings());
-        shell::start(settings, backend, live, single, cx);
+        shell::start(settings, backend, live, single, background, cx);
     });
 }
 

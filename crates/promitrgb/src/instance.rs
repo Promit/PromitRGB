@@ -30,13 +30,14 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     })
 }
 
-/// Asks a running PromitRGB to show its window. True if one was there to ask.
-pub fn tell_running() -> bool {
+/// Asks a running PromitRGB to show its window (or, without `show`, only checks that one
+/// is running). True if one was there to ask.
+pub fn tell_running(show: bool) -> bool {
     let Ok(name) = socket_name().to_ns_name::<GenericNamespaced>() else {
         return false;
     };
     match Stream::connect(name) {
-        Ok(mut s) => s.write_all(SHOW).is_ok(),
+        Ok(mut s) => !show || s.write_all(SHOW).is_ok(),
         Err(_) => false,
     }
 }

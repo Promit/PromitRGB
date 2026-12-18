@@ -34,6 +34,13 @@ impl PromitApp {
         cx.notify();
     }
 
+    /// Adds or removes the entry that starts PromitRGB (in the tray) at sign-in.
+    pub fn set_start_at_sign_in(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.sign_in_error = crate::autostart::set(on).err();
+        self.start_at_sign_in = crate::autostart::is_enabled();
+        cx.notify();
+    }
+
     /// True when the fields differ from the settings in use.
     pub fn server_fields_changed(&self, cx: &App) -> bool {
         let (addr, path) = self.server_fields(cx);

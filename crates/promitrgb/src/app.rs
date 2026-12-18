@@ -169,6 +169,11 @@ pub struct PromitApp {
     pub layout_files: promitrgb_core::layout_file::LayoutFiles,
     /// Connected to a real server (not `--mock`): settings changes can reconnect.
     pub live: bool,
+    /// Whether the sign-in entry is there, as last read (the system's, so it's read when
+    /// Settings opens rather than saved). `None`: it couldn't be read.
+    pub start_at_sign_in: Option<bool>,
+    /// Why turning start-at-sign-in on or off failed.
+    pub sign_in_error: Option<String>,
     /// Server settings fields.
     pub address_input: Entity<InputState>,
     pub path_input: Entity<InputState>,
@@ -420,6 +425,8 @@ impl PromitApp {
             alert: None,
             sidebar_resizing: false,
             live,
+            start_at_sign_in: None,
+            sign_in_error: None,
             running_launch_server,
             address_input,
             path_input,
@@ -559,6 +566,8 @@ impl PromitApp {
     pub fn select_section(&mut self, s: Section, cx: &mut Context<Self>) {
         if s == Section::Settings && self.section != Section::Settings {
             self.request_drivers();
+            self.start_at_sign_in = crate::autostart::is_enabled();
+            self.sign_in_error = None;
         }
         self.section = s;
         cx.notify();

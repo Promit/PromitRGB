@@ -200,6 +200,17 @@ fn field_row(label: &'static str, field: impl IntoElement, cx: &App) -> impl Int
 fn window_section(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoElement {
     let tray = crate::shell::has_tray(cx);
     let this = cx.entity().downgrade();
+    let sign_in_this = this.clone();
+    let muted = cx.theme().muted_foreground;
+    let sign_in_note = if !app.live {
+        Some("Not available with demo devices.".to_string())
+    } else if let Some(e) = &app.sign_in_error {
+        Some(format!("Couldn't change it: {e}"))
+    } else if app.start_at_sign_in.is_none() {
+        Some("Couldn't read whether PromitRGB starts at sign-in.".to_string())
+    } else {
+        None
+    };
     v_flex()
         .gap(size::SMALL_GAP)
         .child(heading("Window", cx))
@@ -225,6 +236,25 @@ fn window_section(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoElem
                     "No system tray was found, so closing the window quits."
                 }),
         )
+        .child(
+            Checkbox::new("start-at-sign-in")
+                .checked(app.start_at_sign_in == Some(true))
+                .disabled(!app.live || app.start_at_sign_in.is_none())
+                .label(if tray {
+                    "Start PromitRGB in the tray when I sign in"
+                } else {
+                    "Start PromitRGB when I sign in"
+                })
+                .on_click(move |checked: &bool, _, cx| {
+                    let on = *checked;
+                    sign_in_this
+                        .update(cx, |app, cx| app.set_start_at_sign_in(on, cx))
+                        .ok();
+                }),
+        )
+        .when_some(sign_in_note, |el, note| {
+            el.child(div().text_xs().text_color(muted).child(note))
+        })
         .child(
             h_flex().child(
                 Button::new("quit-app")
