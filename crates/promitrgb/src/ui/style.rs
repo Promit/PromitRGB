@@ -10,11 +10,10 @@ use gpui_kit::{Hsla, Pixels, hsla, px};
 pub mod size {
     use super::*;
 
-    /// The narrow icon strip on the far left (VS Code's "activity bar").
-    pub const ACTIVITY_BAR_WIDTH: Pixels = px(48.);
-    pub const ACTIVITY_ICON: Pixels = px(22.);
-    /// The list panel next to it.
+    /// The sidebar: sections and their items, Settings at the bottom.
     pub const SIDE_PANEL_WIDTH: Pixels = px(260.);
+    /// How far a section's items are indented under its name (past its icon).
+    pub const SIDEBAR_INDENT: Pixels = px(24.);
     pub const STATUS_BAR_HEIGHT: Pixels = px(24.);
     pub const PAGE_PADDING: Pixels = px(24.);
     pub const SECTION_GAP: Pixels = px(16.);

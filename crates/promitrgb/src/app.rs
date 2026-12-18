@@ -1,4 +1,4 @@
-//! The main window: activity bar, side panel, page and status bar (laid out like VS
+//! The main window: sidebar, page and status bar (laid out like VS
 //! Code). Holds the app state and turns backend events into re-renders. The pieces are
 //! drawn by functions in `ui/`, which take the state they need, so any of them can be
 //! redesigned on its own.
@@ -19,7 +19,7 @@ use promitrgb_core::store::DeviceStore;
 
 use crate::ui;
 
-/// The sections in the activity bar.
+/// The sections of the sidebar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
     Devices,
@@ -37,6 +37,15 @@ impl Section {
             Section::Profiles => "Profiles",
             Section::Games => "Games",
             Section::Settings => "Settings",
+        }
+    }
+
+    pub fn icon(self) -> &'static str {
+        match self {
+            Section::Devices => "icons/keyboard.svg",
+            Section::Profiles => "icons/bookmark.svg",
+            Section::Games => "icons/gamepad-2.svg",
+            Section::Settings => "icons/settings.svg",
         }
     }
 }
@@ -381,7 +390,6 @@ impl Render for PromitApp {
                 h_flex()
                     .flex_1()
                     .min_h_0()
-                    .child(ui::activity_bar::render(self, cx))
                     .child(ui::side_panel::render(self, cx))
                     .child(
                         div()
