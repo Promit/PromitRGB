@@ -178,7 +178,7 @@ impl PromitApp {
     /// away if they're all selected already).
     pub fn select_segment(
         &mut self,
-        leds: std::ops::Range<usize>,
+        leds: Vec<usize>,
         modifiers: Modifiers,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -188,7 +188,7 @@ impl PromitApp {
         };
         e.active_group = None;
         if modifiers.shift || modifiers.control || modifiers.platform {
-            if leds.clone().all(|l| e.selection.contains(l)) {
+            if leds.iter().all(|&l| e.selection.contains(l)) {
                 let keep: Vec<usize> = e.selection.iter().filter(|l| !leds.contains(l)).collect();
                 e.selection.set(keep);
             } else {

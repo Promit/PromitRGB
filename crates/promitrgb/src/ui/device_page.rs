@@ -324,7 +324,7 @@ pub fn render(
         .child(super::mode_bar::render(app, d, cx))
         .children(zone_tabs)
         .when(editable, |p| {
-            p.children(segment_buttons(d, segment_zone, &selection, cx))
+            p.children(segment_buttons(d, segment_zone, physical, &selection, cx))
         })
         .child(div().flex().justify_center().child(board))
         .when(editable || app.mode_color_slot().is_some(), |s| {
@@ -357,15 +357,22 @@ pub fn render(
         .into_any_element()
 }
 
-/// One button per named part (segment) of the zone on show: a click selects its LEDs,
+/// One button per part of the zone on show: the driver's named segments, then the usual
+/// parts of a standard keyboard (by key name). A click selects its LEDs,
 /// Shift or Ctrl adds them. `None` when there are no parts.
 fn segment_buttons(
     d: &Device,
     zone: Option<usize>,
+    physical: PhysicalLayout,
     selection: &promitrgb_core::edit::Selection,
     cx: &mut Context<PromitApp>,
 ) -> Option<impl IntoElement> {
-    let segments = d.segments(zone);
+    let segments: Vec<(String, Vec<usize>)> = d
+        .segments(zone)
+        .into_iter()
+        .map(|(name, leds)| (name, leds.collect()))
+        .chain(promitrgb_core::layout::key_groups(d, physical))
+        .collect();
     if segments.is_empty() {
         return None;
     }
@@ -382,7 +389,7 @@ fn segment_buttons(
                     .child("Parts"),
             )
             .children(segments.into_iter().enumerate().map(|(i, (name, leds))| {
-                let all_selected = leds.clone().all(|l| selection.contains(l));
+                let all_selected = leds.iter().all(|&l| selection.contains(l));
                 Button::new(("segment", i))
                     .label(name)
                     .outline()

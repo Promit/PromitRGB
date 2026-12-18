@@ -356,8 +356,9 @@ impl StandardKeyboard {
     }
 }
 
-impl LayoutSource for StandardKeyboard {
-    fn layout(&self, device: &Device, physical: PhysicalLayout) -> Option<DeviceLayout> {
+impl StandardKeyboard {
+    /// Is this mostly a standard keyboard (by its LEDs' key names)?
+    pub fn applies(device: &Device) -> bool {
         let leds = &device.controller.leds;
         let known = leds
             .iter()
@@ -366,8 +367,105 @@ impl LayoutSource for StandardKeyboard {
                     || Self::place(key_name(&l.name), PhysicalLayout::Iso).is_some()
             })
             .count();
+        known >= 40 && known * 2 >= leds.len()
+    }
+}
+
+/// The usual parts of a standard keyboard, by OpenRGB's key names: each with the LEDs
+/// of `device` in it, leaving out keys of the other shape and parts the device lacks.
+/// Empty for devices that aren't mostly a standard keyboard.
+pub fn key_groups(device: &Device, physical: PhysicalLayout) -> Vec<(String, Vec<usize>)> {
+    if !StandardKeyboard::applies(device) {
+        return Vec::new();
+    }
+    let other_shape_only = match physical {
+        PhysicalLayout::Ansi => ISO_ONLY,
+        PhysicalLayout::Iso => ANSI_ONLY,
+    };
+    let leds = &device.controller.leds;
+    KEY_GROUPS
+        .iter()
+        .map(|&group| {
+            let members: Vec<usize> = leds
+                .iter()
+                .enumerate()
+                .filter(|(_, l)| {
+                    let n = key_name(&l.name);
+                    !other_shape_only.contains(&n) && in_key_group(group, n, physical)
+                })
+                .map(|(i, _)| i)
+                .collect();
+            (group.to_string(), members)
+        })
+        .filter(|(_, m)| !m.is_empty())
+        .collect()
+}
+
+/// The parts [`key_groups`] offers, in order.
+const KEY_GROUPS: &[&str] = &[
+    "Main keys",
+    "Letters",
+    "Number row",
+    "Function keys",
+    "Modifiers",
+    "Navigation",
+    "Arrows",
+    "Number pad",
+    "Media",
+    "Macro keys",
+];
+
+/// Is the key named `n` (without "Key: ") in `group`?
+fn in_key_group(group: &str, n: &str, physical: PhysicalLayout) -> bool {
+    let single = |test: fn(char) -> bool| {
+        let mut c = n.chars();
+        c.next().is_some_and(test) && c.next().is_none()
+    };
+    match group {
+        // The block from the number row down, left of the navigation keys.
+        "Main keys" => {
+            StandardKeyboard::place(n, physical).is_some_and(|(_, x, y, _, _)| x < 15. && y >= 1.5)
+        }
+        "Letters" => single(|c| c.is_ascii_uppercase()),
+        "Number row" => matches!(n, "`" | "-" | "=") || single(|c| c.is_ascii_digit()),
+        "Function keys" => n
+            .strip_prefix('F')
+            .is_some_and(|f| f.parse::<u32>().is_ok()),
+        "Modifiers" => {
+            let side = n
+                .strip_prefix("Left ")
+                .or_else(|| n.strip_prefix("Right "))
+                .unwrap_or(n);
+            matches!(
+                side,
+                "Control" | "Shift" | "Alt" | "Windows" | "Fn" | "Menu"
+            )
+        }
+        "Navigation" => matches!(
+            n,
+            "Print Screen"
+                | "Scroll Lock"
+                | "Pause/Break"
+                | "Insert"
+                | "Home"
+                | "Page Up"
+                | "Delete"
+                | "End"
+                | "Page Down"
+        ),
+        "Arrows" => n.ends_with(" Arrow"),
+        "Number pad" => n == "Num Lock" || n.starts_with("Number Pad "),
+        "Media" => n.starts_with("Media "),
+        "Macro keys" => is_macro_key(n).is_some(),
+        _ => false,
+    }
+}
+
+impl LayoutSource for StandardKeyboard {
+    fn layout(&self, device: &Device, physical: PhysicalLayout) -> Option<DeviceLayout> {
+        let leds = &device.controller.leds;
         // Only for things that are mostly a standard keyboard.
-        if known < 40 || known * 2 < leds.len() {
+        if !Self::applies(device) {
             return None;
         }
         let other_shape_only = match physical {

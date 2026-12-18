@@ -2,7 +2,7 @@ use orgb_proto::Controller;
 use promitrgb_core::backend::MockBackend;
 use promitrgb_core::device::Device;
 use promitrgb_core::layout::{
-    CAPTION_HEIGHT, LayoutSource, MatrixGrid, PhysicalLayout, layout_for,
+    CAPTION_HEIGHT, LayoutSource, MatrixGrid, PhysicalLayout, key_groups, layout_for,
 };
 
 const FIXTURE: &str = include_str!("../../../fixtures/g815.controllers.json");
@@ -197,4 +197,55 @@ fn segments_cover_their_zone_leds() {
     );
     // No segments on the G815.
     assert!(g815().segments(None).is_empty());
+}
+
+#[test]
+fn g815_key_groups() {
+    let d = g815();
+    let groups = key_groups(&d, PhysicalLayout::Ansi);
+    let names: Vec<&str> = groups.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "Main keys",
+            "Letters",
+            "Number row",
+            "Function keys",
+            "Modifiers",
+            "Navigation",
+            "Arrows",
+            "Number pad",
+            "Media",
+            "Macro keys"
+        ]
+    );
+    let size = |name: &str| groups.iter().find(|(n, _)| n == name).unwrap().1.len();
+    assert_eq!(size("Letters"), 26);
+    assert_eq!(size("Number row"), 13);
+    assert_eq!(size("Function keys"), 12);
+    assert_eq!(size("Modifiers"), 9); // both Ctrl, Shift, Alt, Windows, and Menu
+    assert_eq!(size("Navigation"), 9);
+    assert_eq!(size("Arrows"), 4);
+    assert_eq!(size("Number pad"), 17);
+    assert_eq!(size("Media"), 4);
+    assert_eq!(size("Macro keys"), 5);
+    // Main keys: the ANSI typing block, without ISO-only keys or Escape and F-keys.
+    let main: Vec<&str> = groups[0]
+        .1
+        .iter()
+        .map(|&i| d.controller.leds[i].name.as_str())
+        .collect();
+    assert_eq!(main.len(), 61);
+    assert!(main.contains(&"Key: Space") && main.contains(&"Key: \\ (ANSI)"));
+    assert!(!main.contains(&"Key: #") && !main.contains(&"Key: Escape"));
+    // ISO swaps the shape-only keys.
+    let iso = key_groups(&d, PhysicalLayout::Iso);
+    let iso_main: Vec<&str> = iso[0]
+        .1
+        .iter()
+        .map(|&i| d.controller.leds[i].name.as_str())
+        .collect();
+    assert!(iso_main.contains(&"Key: #") && !iso_main.contains(&"Key: \\ (ANSI)"));
+    // Not a keyboard: no groups.
+    assert!(key_groups(&hub(), PhysicalLayout::Ansi).is_empty());
 }
