@@ -10,7 +10,7 @@
   3. Builds PromitRGB with cargo.
   4. -Check: rustfmt, clippy, tests, and cargo-deny (if installed), as CI does.
   5. -Package: dist\PromitRGB-<version>-<platform>\ and a zip of it, with PromitRGB,
-     OpenRGB (Windows), and every licence the release has to carry.
+     OpenRGB (Windows), and THIRD_PARTY_LICENSES.html (needs cargo-about).
 
   Works in Windows PowerShell 5.1 and PowerShell 7, on Windows and (without OpenRGB)
   on Linux and macOS.
@@ -200,34 +200,16 @@ if ($Package) {
   Copy-Item (Join-Path $Target $exe) $out
   foreach ($f in @("LICENSE", "README.md", "THIRD_PARTY.md")) { Copy-Item (Join-Path $Root $f) $out }
 
-  # Every Rust dependency's licence files, for the platform being packaged.
-  $licenses = Join-Path $out "licenses"
-  New-Item -ItemType Directory -Force $licenses | Out-Null
+  # One file with every Rust dependency's licence (cargo-about, configured in about.toml).
+  if (-not (Get-Command cargo-about -ErrorAction SilentlyContinue)) {
+    throw "cargo-about isn't installed (cargo install cargo-about --locked --features cli)"
+  }
   Push-Location $Root
   try {
-    $triple = (& rustc -vV | Select-String '^host: (.+)$').Matches[0].Groups[1].Value
-    $meta = & cargo metadata --format-version 1 --filter-platform $triple | ConvertFrom-Json
-    if ($LASTEXITCODE -ne 0) { throw "cargo metadata failed" }
+    Invoke-Native cargo @("about", "generate", "--fail", "about.hbs", "-o",
+      (Join-Path $out "THIRD_PARTY_LICENSES.html"))
   } finally { Pop-Location }
-  $resolved = @{}
-  foreach ($n in $meta.resolve.nodes) { $resolved[$n.id] = $true }
-  $copied = 0
-  foreach ($pkg in $meta.packages) {
-    if ($null -ne $pkg.source -and $resolved.ContainsKey($pkg.id)) {
-      $dir = Split-Path $pkg.manifest_path
-      $files = Get-ChildItem $dir -File | Where-Object { $_.Name -match '^(LICEN[CS]E|COPYING|NOTICE)' }
-      if ($files) {
-        $d = Join-Path $licenses "$($pkg.name)-$($pkg.version)"
-        New-Item -ItemType Directory -Force $d | Out-Null
-        $files | Copy-Item -Destination $d
-        # Some crates ship files dated before 1980, which zip can't store.
-        Get-ChildItem $d -File | ForEach-Object { $_.LastWriteTime = Get-Date }
-        $copied++
-      }
-    }
-  }
-  Copy-Item (Join-Path $Root "crates\promitrgb\assets\icons\LICENSE-LUCIDE") $licenses
-  Write-Host "Licence files from $copied crates"
+  Copy-Item (Join-Path $Root "crates\promitrgb\assets\icons\LICENSE-LUCIDE") $out
 
   if ($OnWindows) {
     $orgb = Join-Path $Target "openrgb"

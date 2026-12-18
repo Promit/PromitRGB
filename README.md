@@ -28,7 +28,7 @@ scripts\build.ps1
 | `-CargoProfile debug` | Debug build of PromitRGB (OpenRGB is always release) |
 | `-SkipOpenRGB` | Don't build OpenRGB (an existing build is still copied) |
 | `-Check` | rustfmt, clippy, tests and `cargo deny`, as CI runs them |
-| `-Package` | `dist\PromitRGB-<version>-windows-x64.zip`, with every licence the release must carry |
+| `-Package` | `dist\PromitRGB-<version>-windows-x64.zip`, with `THIRD_PARTY_LICENSES.html` (needs [`cargo-about`](https://github.com/EmbarkStudios/cargo-about): `cargo install cargo-about --locked --features cli`) |
 | `-QtDir <path>` | Qt location, if not `C:\Qt\6.8.3\msvc2022_64` |
 
 On Linux and macOS it builds PromitRGB only. Rust 1.100 or later.

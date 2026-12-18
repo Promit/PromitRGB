@@ -93,6 +93,9 @@ jobs:
       - name: Install jom (parallel make for MSVC)
         run: choco install jom -y --no-progress
       - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about
       - uses: actions/cache@v4
         with:
           path: |

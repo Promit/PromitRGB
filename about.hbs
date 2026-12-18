@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PromitRGB: third-party licences</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; max-width: 960px; margin: 2em auto; padding: 0 1em; color: #222; background: #fff; }
+  @media (prefers-color-scheme: dark) { body { color: #ddd; background: #1b1a19; } a { color: #8ab4f8; } pre { background: #262524 !important; } }
+  h1 { font-size: 1.6em; }
+  h2 { font-size: 1.25em; margin-top: 2.5em; border-top: 1px solid #8884; padding-top: 1em; }
+  ul.overview { columns: 2; }
+  ul.crates { columns: 3; font-size: 0.9em; }
+  pre { white-space: pre-wrap; background: #f4f3f1; padding: 1em; border-radius: 6px; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<h1>Third-party licences</h1>
+<p>PromitRGB is MIT-licensed (see LICENSE). It is built from the open-source Rust libraries listed here, under the licences below. Each licence text appears once, followed by the libraries it covers.</p>
+<p>The bundled OpenRGB (in the <code>openrgb</code> folder) is a separate program under the GPL: see <code>openrgb/LICENSE</code> and <code>openrgb/SOURCE.txt</code>. The Lucide icons are under the ISC licence: see <code>LICENSE-LUCIDE</code>.</p>
+
+<h2>Overview</h2>
+<ul class="overview">
+{{#each overview}}
+  <li><a href="#{{id}}">{{name}}</a> ({{count}})</li>
+{{/each}}
+</ul>
+
+{{#each licenses}}
+<h2 id="{{id}}">{{name}}</h2>
+<p>Used by:</p>
+<ul class="crates">
+{{#each used_by}}
+  <li><a href="{{#if crate.repository}}{{crate.repository}}{{else}}https://crates.io/crates/{{crate.name}}{{/if}}">{{crate.name}} {{crate.version}}</a></li>
+{{/each}}
+</ul>
+<pre>{{text}}</pre>
+{{/each}}
+</body>
+</html>

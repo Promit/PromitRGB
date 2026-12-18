@@ -24,4 +24,4 @@ Our OpenRGB fork is a git submodule (`openrgb/`), and the Windows release ships 
 
 ## Licence texts in releases
 
-`scripts/build.ps1 -Package` copies the `LICENSE*`, `COPYING*` and `NOTICE*` files of every Rust dependency built for the release into its `licenses/` folder, along with the Lucide icon licence.
+Releases carry one `THIRD_PARTY_LICENSES.html`: every Rust dependency built into PromitRGB, grouped by licence text, each text once with the crates it covers. `scripts/build.ps1 -Package` generates it with [cargo-about](https://github.com/EmbarkStudios/cargo-about) from `about.toml` (whose accepted licences match `deny.toml`) and the template `about.hbs`. The Lucide icon licence ships beside it as `LICENSE-LUCIDE`.
