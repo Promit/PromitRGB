@@ -58,6 +58,14 @@ impl KeyboardView<'_> {
             .h(u * self.layout.height + size::KEYBOARD_PADDING * 2.)
             .rounded(size::KEYBOARD_RADIUS)
             .bg(t.chassis)
+            // Drawn as a shadow so it takes no space: key positions (and hit-testing) stay put.
+            .shadow(vec![BoxShadow {
+                color: t.chassis_outline,
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(0.),
+                spread_radius: size::KEYBOARD_OUTLINE,
+                inset: false,
+            }])
             .flex_none();
         if let Some(bg) = &self.layout.background {
             board = board.child(

@@ -55,6 +55,8 @@ pub mod size {
     pub const SELECTION_HALO: Pixels = px(2.);
     /// The outline on the key the paint tool is over (thinner than a selection, no halo).
     pub const PREVIEW_WIDTH: Pixels = px(2.);
+    /// The line around the keyboard body.
+    pub const KEYBOARD_OUTLINE: Pixels = px(1.5);
     /// The paint tool's brush-colour dot, and where it sits from the pointer's tip.
     pub const BRUSH_DOT: Pixels = px(14.);
     pub const BRUSH_DOT_OFFSET: gpui_kit::Point<Pixels> = gpui_kit::Point {
@@ -78,6 +80,8 @@ pub mod size {
 pub struct DeviceColors {
     /// The keyboard body behind the keys.
     pub chassis: Hsla,
+    /// The line around the keyboard body, contrasting with the page in each theme.
+    pub chassis_outline: Hsla,
     /// A key's cap (drawn under the LED colour).
     pub keycap: Hsla,
     pub keycap_border: Hsla,
@@ -98,6 +102,7 @@ impl DeviceColors {
         if theme.is_dark() {
             Self {
                 chassis: hsla(30. / 360., 0.04, 0.09, 1.),
+                chassis_outline: hsla(30. / 360., 0.04, 0.34, 1.),
                 keycap: hsla(30. / 360., 0.03, 0.14, 1.),
                 keycap_border: hsla(30. / 360., 0.04, 0.24, 1.),
                 key_label: hsla(0., 0., 0.92, 1.),
@@ -109,6 +114,7 @@ impl DeviceColors {
         } else {
             Self {
                 chassis: hsla(30. / 360., 0.06, 0.82, 1.),
+                chassis_outline: hsla(30. / 360., 0.05, 0.6, 1.),
                 keycap: hsla(30. / 360., 0.04, 0.22, 1.),
                 keycap_border: hsla(30. / 360., 0.05, 0.12, 1.),
                 key_label: hsla(0., 0., 0.95, 1.),
