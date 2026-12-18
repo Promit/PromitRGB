@@ -69,14 +69,14 @@ Choices the plan didn't settle, made so work could continue. All are easy to rev
 - **Layers:** the stack shows top to bottom: individual keys (always on top), groups in priority order, base colour. Making a group from a selection removes those keys' individual colours so the group shows. Clicking a group selects its keys and points the picker at the group's colour; clicking a key leaves group editing.
 - **Modes:** switching mode sends the mode as OpenRGB describes it and is never saved to the device. Returning to a per-key mode re-sends the edited colours. In modes with their own colour (Static, Breathing) the picker and palette set that colour and the keyboard previews it on every key; other modes show what OpenRGB reports, and key editing is off.
 - **Speed slider** is "slow → fast" whatever the device's numbers are (the G815 counts down from 200 to 10). It sends on release, not while dragging.
-- **Presets:** the device page has a preset row: click to switch, double-click to rename, Save into the active preset, New from the current lighting, Delete. A dot marks a preset changed since saved; clicking it goes back to the saved version, and Ctrl+Z undoes that.
+- **Presets:** the device page has a preset row: a dropdown to switch, Save into the active preset, New from the current lighting, Revert (shown when changed since saved; Ctrl+Z undoes it), Rename, Delete, Export… and Import…. A dot after the name marks a preset changed since saved.
 - **Working state is always kept:** every change is written (at most twice a second, and on exit) to the device file as `current`, so nothing is lost without saving a preset. On connect, each device with a saved working state gets it re-applied; a fresh OpenRGB doesn't keep Direct colours, so this is what brings a keyboard's lighting back.
 - **Group membership is per device:** each preset keeps its own group colours, order and on/off. A group made later shows up hidden in older presets; deleting a group removes it from all of them.
 - **Modes in presets** are found by name and kept within the device's current ranges, so a preset survives OpenRGB reordering modes.
 - **Server settings** live on the Settings page. "Apply and reconnect" saves them and starts a new connection; a server PromitRGB started is stopped first, others are left running. Extra OpenRGB arguments stay file-only (`openrgb_args` in settings.json), since splitting a single text field into arguments is error-prone with paths.
 - **No devices:** the Devices page says why (connecting, starting OpenRGB, detecting, nothing found, or can't reach OpenRGB with the reason) and links to the server settings.
 - **Drag selection** starts on the keyboard's chassis (between keys), so clicking keys is unchanged. Ctrl or Shift adds to the selection.
-- **Renaming:** double-click a preset or a group. Enter or clicking away saves; a blank or taken preset name is ignored. Group renames are undoable.
+- **Renaming:** the Rename button for a preset (the old name starts selected), double-click for a group. Enter or clicking away saves; a blank or taken preset name is ignored. Group renames are undoable.
 - **Unsafe code** stays forbidden across the workspace. The one place that needs it, the Windows job object, is in its own small crate (`promitrgb-sys`), which denies unsafe code except in that module. It uses `windows-sys`, which was already in the dependency tree.
 - **Layout files** match a device by vendor, name and LED count (not serial), so one file serves every keyboard of that model; `physical` limits it to ANSI or ISO. LEDs the file doesn't place are hidden, unknown LED names are skipped with a log line, and an unreadable file is listed on the Settings page without stopping the others. Files load at start and on "Reload layout files"; there's no folder watching yet. The background image is stretched to the layout's width × height; any format GPUI's `img` reads (PNG, JPEG and others) works.
 
@@ -101,7 +101,7 @@ Nothing yet.
 
 None block the work. These are judgement calls made during the run that are cheap to change:
 
-1. **Clicking a modified preset goes back to its saved version** (undoable). The alternative is that clicking the active preset does nothing, with a separate "Revert" button.
+1. ~~Clicking a modified preset goes back to its saved version~~ Settled: presets are a dropdown, with a separate Revert button (choosing the active preset in the dropdown also reverts).
 2. **Layout of the device page:** header, preset row, mode row, keyboard, then one panel with colour, palette and layers side by side. The layers column could instead be a right-hand sidebar, which would keep the keyboard and layers visible together on shorter windows.
 3. **Working state is saved and re-applied automatically**, even without saving a preset. Some people may expect unsaved changes to be dropped on exit.
 4. **The keyboard preview in Static/Breathing** shows the mode colour on every key, an approximation of what the device does. Animated modes (Cycle) show OpenRGB's last per-key report, which doesn't match the device.

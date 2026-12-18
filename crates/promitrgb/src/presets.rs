@@ -263,6 +263,8 @@ impl PromitApp {
         self.rename_input.update(cx, |s, cx| {
             s.set_value(current, window, cx);
             s.focus(window, cx);
+            // Select the old name, so typing replaces it.
+            s.select_all(window, cx);
         });
         cx.notify();
     }

@@ -1,12 +1,11 @@
-//! The shown device's presets: one button per preset (click to switch, double-click to
-//! rename), Save into the active preset, New from the current lighting, Export and
-//! Import a preset file, and Delete.
+//! The shown device's presets: a dropdown to switch, then Save into the active preset,
+//! New from the current lighting, Revert (when changed), Rename, Delete, and Export and
+//! Import a preset file.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
-use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, IconName, Selectable as _, Sizable as _, h_flex,
-};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, IconName, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use promitrgb_core::device::Device;
@@ -30,49 +29,53 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
             .child("Preset"),
     );
 
-    for (i, p) in dl.presets.iter().enumerate() {
-        let name = p.name.clone();
-        if app.renaming == Some(crate::presets::Renaming::Preset(name.clone())) {
-            row = row.child(
-                div()
-                    .w(size::PRESET_RENAME)
-                    .child(Input::new(&app.rename_input).small()),
-            );
-            continue;
-        }
-        let is_active = active.as_deref() == Some(name.as_str());
-        let label = if is_active && modified {
-            format!("{name} •")
-        } else {
-            name.clone()
-        };
-        let (n1, n2) = (name.clone(), name.clone());
-        row = row.child(
-            Button::new(("preset", i))
-                .label(label)
-                .small()
-                .when(is_active, |b| b.outline().selected(true))
-                .when(!is_active, |b| b.ghost())
-                .tooltip(if is_active && modified {
-                    "Changed since saved: click to go back to the saved version (Ctrl+Z brings the changes back). Double-click to rename"
-                } else {
-                    "Click to switch. Double-click to rename"
-                })
-                .on_click(cx.listener(move |app, ev: &ClickEvent, window, cx| {
-                    if ev.click_count() >= 2 {
-                        app.start_rename(n1.clone(), window, cx);
-                    } else if !is_active || modified {
-                        app.switch_preset(&n2, window, cx);
-                    }
-                })),
-        );
-    }
-    if dl.presets.is_empty() {
+    let renaming_active = active
+        .as_ref()
+        .is_some_and(|n| app.renaming == Some(crate::presets::Renaming::Preset(n.clone())));
+    if renaming_active {
         row = row.child(
             div()
-                .text_sm()
-                .text_color(theme.muted_foreground)
-                .child("None yet"),
+                .w(size::PRESET_RENAME)
+                .child(Input::new(&app.rename_input).small()),
+        );
+    } else {
+        // The preset dropdown: the active preset's name (with a dot when changed since
+        // saved), opening a list of the device's presets.
+        let label = match (&active, dl.presets.is_empty()) {
+            (_, true) => "None yet".to_string(),
+            (Some(n), _) if modified => format!("{n} •"),
+            (Some(n), _) => n.clone(),
+            (None, _) => "Choose a preset".to_string(),
+        };
+        let names: Vec<String> = dl.presets.iter().map(|p| p.name.clone()).collect();
+        let current = active.clone();
+        let this = cx.entity().downgrade();
+        row = row.child(
+            Button::new("preset-select")
+                .label(label)
+                .dropdown_caret(true)
+                .small()
+                .outline()
+                .disabled(dl.presets.is_empty())
+                .tooltip(if modified {
+                    "Switch preset. The dot means the lighting has changed since this preset was saved"
+                } else {
+                    "Switch preset"
+                })
+                .dropdown_menu(move |mut menu, _, _| {
+                    for name in &names {
+                        let (n, this) = (name.clone(), this.clone());
+                        menu = menu.item(
+                            PopupMenuItem::new(name.clone())
+                                .checked(current.as_deref() == Some(name.as_str()))
+                                .on_click(move |_, window, cx| {
+                                    this.update(cx, |app, cx| app.switch_preset(&n, window, cx))
+                                        .ok();
+                                }),
+                        );
+                    }
+                    menu
+                }),
         );
     }
 
@@ -96,10 +99,36 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
                 .tooltip("Save the current lighting as a new preset")
                 .on_click(cx.listener(|app, _, window, cx| app.new_preset(window, cx))),
         )
+        .when_some(active.clone().filter(|_| modified), |r, name| {
+            r.child(
+                Button::new("preset-revert")
+                    .icon(IconName::Undo2)
+                    .label("Revert")
+                    .small()
+                    .ghost()
+                    .tooltip("Go back to the saved version (Ctrl+Z brings the changes back)")
+                    .on_click(
+                        cx.listener(move |app, _, window, cx| app.switch_preset(&name, window, cx)),
+                    ),
+            )
+        })
+        .when_some(active.clone(), |r, name| {
+            r.child(
+                Button::new("preset-rename")
+                    .label("Rename")
+                    .small()
+                    .ghost()
+                    .tooltip("Rename this preset (Enter to finish)")
+                    .on_click(cx.listener(move |app, _, window, cx| {
+                        app.start_rename(name.clone(), window, cx)
+                    })),
+            )
+        })
         .when_some(active, |r, name| {
             r.child(
                 Button::new("preset-delete")
                     .icon(IconName::Delete)
+                    .label("Delete")
                     .small()
                     .ghost()
                     .tooltip(format!("Delete \"{name}\" (the current lighting stays)"))
