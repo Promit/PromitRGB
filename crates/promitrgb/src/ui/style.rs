@@ -104,7 +104,7 @@ impl DeviceColors {
                 chassis: hsla(30. / 360., 0.04, 0.09, 1.),
                 chassis_outline: hsla(30. / 360., 0.04, 0.34, 1.),
                 keycap: hsla(30. / 360., 0.03, 0.14, 1.),
-                keycap_border: hsla(30. / 360., 0.04, 0.24, 1.),
+                keycap_border: hsla(30. / 360., 0.04, 0.42, 1.),
                 key_label: hsla(0., 0., 0.92, 1.),
                 selection: theme.primary,
                 selection_halo: hsla(0., 0., 1., 0.95),
