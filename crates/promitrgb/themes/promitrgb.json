@@ -46,7 +46,7 @@
         "tab.active.background": "#faf9f7",
         "slider.background": "#5b5bd6",
         "slider.thumb.background": "#ffffff",
-        "switch.background": "#5b5bd6",
+        "switch.background": "#c9c3b9",
         "success.background": "#2f9e66",
         "warning.background": "#d4881c",
         "danger.background": "#d1453b"
@@ -96,7 +96,7 @@
         "tab.active.background": "#1d1c1a",
         "slider.background": "#7b7bf0",
         "slider.thumb.background": "#ffffff",
-        "switch.background": "#7b7bf0",
+        "switch.background": "#4a4641",
         "success.background": "#3fb67a",
         "warning.background": "#e09a32",
         "danger.background": "#e05a50"
