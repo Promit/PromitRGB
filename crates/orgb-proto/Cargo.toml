@@ -11,10 +11,13 @@ publish.workspace = true
 [features]
 default = []
 serde = ["dep:serde", "bitflags/serde"]
+# JSON Schema for the types PromitRGB writes to files (colours, directions).
+schemars = ["serde", "dep:schemars"]
 
 [dependencies]
 bitflags = { workspace = true }
 serde = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]

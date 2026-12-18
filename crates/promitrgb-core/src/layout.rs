@@ -102,7 +102,9 @@ impl DeviceLayout {
 }
 
 /// ANSI (US) or ISO (European) keyboard shape.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(
+    schemars::JsonSchema, Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum PhysicalLayout {
     #[default]

@@ -25,13 +25,19 @@ pub struct GroupDef {
 }
 
 /// The mode part of a preset.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModeSnapshot {
-    /// OpenRGB's name for the mode ("Direct", "Static", ...).
+    /// OpenRGB's name for the mode ("Direct", "Static", ...). Modes are found by name
+    /// when the preset is applied.
     pub name: String,
+    /// In the device's own units; kept within its range when applied.
     pub speed: u32,
+    /// In the device's own units; kept within its range when applied.
     pub brightness: u32,
+    /// For modes with a direction; ignored by others.
     pub direction: orgb_proto::Direction,
+    /// The mode's own colours (Static's colour, Breathing's colours), in order. Empty
+    /// for per-key modes, whose colours are in `lighting`.
     pub colors: Vec<orgb_proto::Color>,
 }
 
@@ -65,8 +71,9 @@ impl ModeSnapshot {
 }
 
 /// A named snapshot of a device's lighting.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Preset {
+    /// Shown in the preset row. Made unique on import ("Name (2)").
     pub name: String,
     /// `None` for presets made before the device reported modes.
     pub mode: Option<ModeSnapshot>,

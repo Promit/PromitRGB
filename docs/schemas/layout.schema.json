@@ -1,0 +1,139 @@
+{
+  "$defs": {
+    "DeviceMatch": {
+      "description": "Which device a layout file is for.",
+      "properties": {
+        "led_count": {
+          "description": "How many LEDs the device has; the file is used only when this matches.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "description": "As OpenRGB reports it (\"Logitech G815 RGB Mechanical Gaming Keyboard\").",
+          "type": "string"
+        },
+        "vendor": {
+          "description": "As OpenRGB reports it (\"Logitech\").",
+          "type": "string"
+        }
+      },
+      "required": [
+        "vendor",
+        "name",
+        "led_count"
+      ],
+      "type": "object"
+    },
+    "KeyEntry": {
+      "description": "One placed LED.",
+      "properties": {
+        "h": {
+          "description": "Height in key units.",
+          "format": "float",
+          "type": "number"
+        },
+        "label": {
+          "description": "What to print on the key; generated from the LED name when absent.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "led": {
+          "description": "The LED's name as OpenRGB reports it (\"Key: Escape\").",
+          "type": "string"
+        },
+        "w": {
+          "description": "Width in key units.",
+          "format": "float",
+          "type": "number"
+        },
+        "x": {
+          "description": "Left edge, in key units (1 = a standard key's width) from the drawing's left.",
+          "format": "float",
+          "type": "number"
+        },
+        "y": {
+          "description": "Top edge, in key units from the drawing's top.",
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "led",
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "type": "object"
+    },
+    "PhysicalLayout": {
+      "description": "ANSI (US) or ISO (European) keyboard shape.",
+      "enum": [
+        "ansi",
+        "iso"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "layout.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The contents of a layout file.",
+  "properties": {
+    "device": {
+      "$ref": "#/$defs/DeviceMatch",
+      "description": "Which device this file draws."
+    },
+    "height": {
+      "description": "The drawing's height in key units.",
+      "format": "float",
+      "type": "number"
+    },
+    "image": {
+      "description": "Image drawn behind the keys, relative to the file.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "key_opacity": {
+      "default": 1.0,
+      "description": "0..1; below 1 lets the image show through the keys.",
+      "format": "float",
+      "type": "number"
+    },
+    "keys": {
+      "description": "The LEDs to draw. LEDs not listed are hidden.",
+      "items": {
+        "$ref": "#/$defs/KeyEntry"
+      },
+      "type": "array"
+    },
+    "physical": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PhysicalLayout"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Only for this keyboard shape; both when absent."
+    },
+    "width": {
+      "description": "The drawing's width in key units.",
+      "format": "float",
+      "type": "number"
+    }
+  },
+  "required": [
+    "device",
+    "width",
+    "height",
+    "keys"
+  ],
+  "title": "PromitRGB layout file",
+  "type": "object"
+}

@@ -9,10 +9,11 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
-orgb-proto = { workspace = true, features = ["serde"] }
+orgb-proto = { workspace = true, features = ["serde", "schemars"] }
 orgb-client = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+schemars = { workspace = true }
 thiserror = { workspace = true }
 log = { workspace = true }
 promitrgb-sys = { workspace = true }

@@ -4793,6 +4793,7 @@ name = "orgb-proto"
 version = "0.1.0"
 dependencies = [
  "bitflags 2.13.2",
+ "schemars",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -5210,6 +5211,7 @@ dependencies = [
  "orgb-fake",
  "orgb-proto",
  "promitrgb-sys",
+ "schemars",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

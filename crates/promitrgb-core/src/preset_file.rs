@@ -19,17 +19,23 @@ const FORMAT: &str = "promitrgb-preset";
 const VERSION: u32 = 1;
 
 /// The device a preset file came from.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SourceDevice {
+    /// As OpenRGB reports it ("Logitech").
     pub vendor: String,
+    /// As OpenRGB reports it ("Logitech G815 RGB Mechanical Gaming Keyboard").
     pub name: String,
+    /// How many LEDs the device has.
     pub led_count: usize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PresetFile {
+    /// Always "promitrgb-preset".
     pub format: String,
+    /// Format version; PromitRGB refuses files newer than it understands.
     pub version: u32,
+    /// The device the preset was made on.
     pub device: SourceDevice,
     /// Group key lists in here are complete, not a fallback.
     pub preset: Preset,

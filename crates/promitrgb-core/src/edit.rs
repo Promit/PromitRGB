@@ -15,11 +15,12 @@ use orgb_proto::Color;
 use serde::{Deserialize, Serialize};
 
 /// A named set of LEDs with one colour: a layer in the stack.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Group {
     /// Stable within a device (survives reordering and renaming).
     pub id: u32,
     pub name: String,
+    /// LED indices (the device's own numbering, from 0).
     pub leds: BTreeSet<usize>,
     pub color: Color,
     /// Hidden groups don't contribute (a quick way to compare with and without).
@@ -32,7 +33,7 @@ fn yes() -> bool {
 }
 
 /// The colour model for one device.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Lighting {
     /// Colour for every LED nothing else sets.

@@ -1,0 +1,261 @@
+{
+  "$defs": {
+    "Color": {
+      "description": "An RGB colour, each channel 0-255.",
+      "properties": {
+        "b": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "g": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "r": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "r",
+        "g",
+        "b"
+      ],
+      "type": "object"
+    },
+    "Direction": {
+      "description": "A mode's effect direction.",
+      "oneOf": [
+        {
+          "enum": [
+            "Left",
+            "Right",
+            "Up",
+            "Down",
+            "Horizontal",
+            "Vertical"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value newer than this crate. Kept so it round-trips.",
+          "properties": {
+            "Other": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "Other"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Group": {
+      "description": "A named set of LEDs with one colour: a layer in the stack.",
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/Color"
+        },
+        "id": {
+          "description": "Stable within a device (survives reordering and renaming).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "leds": {
+          "description": "LED indices (the device's own numbering, from 0).",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "name": {
+          "type": "string"
+        },
+        "visible": {
+          "default": true,
+          "description": "Hidden groups don't contribute (a quick way to compare with and without).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "leds",
+        "color"
+      ],
+      "type": "object"
+    },
+    "Lighting": {
+      "description": "The colour model for one device.",
+      "properties": {
+        "base": {
+          "$ref": "#/$defs/Color",
+          "default": {
+            "b": 0,
+            "g": 0,
+            "r": 0
+          },
+          "description": "Colour for every LED nothing else sets."
+        },
+        "groups": {
+          "default": [],
+          "description": "Groups, lowest priority first.",
+          "items": {
+            "$ref": "#/$defs/Group"
+          },
+          "type": "array"
+        },
+        "individual": {
+          "additionalProperties": false,
+          "default": {},
+          "description": "Individual LED colours, by LED index. Always on top.",
+          "patternProperties": {
+            "^\\d+$": {
+              "$ref": "#/$defs/Color"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "ModeSnapshot": {
+      "description": "The mode part of a preset.",
+      "properties": {
+        "brightness": {
+          "description": "In the device's own units; kept within its range when applied.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "colors": {
+          "description": "The mode's own colours (Static's colour, Breathing's colours), in order. Empty\nfor per-key modes, whose colours are in `lighting`.",
+          "items": {
+            "$ref": "#/$defs/Color"
+          },
+          "type": "array"
+        },
+        "direction": {
+          "$ref": "#/$defs/Direction",
+          "description": "For modes with a direction; ignored by others."
+        },
+        "name": {
+          "description": "OpenRGB's name for the mode (\"Direct\", \"Static\", ...). Modes are found by name\nwhen the preset is applied.",
+          "type": "string"
+        },
+        "speed": {
+          "description": "In the device's own units; kept within its range when applied.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "speed",
+        "brightness",
+        "direction",
+        "colors"
+      ],
+      "type": "object"
+    },
+    "Preset": {
+      "description": "A named snapshot of a device's lighting.",
+      "properties": {
+        "lighting": {
+          "$ref": "#/$defs/Lighting",
+          "description": "The layer stack. Group key lists here are only a fallback: the device's\n[`GroupDef`]s decide membership."
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModeSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`None` for presets made before the device reported modes."
+        },
+        "name": {
+          "description": "Shown in the preset row. Made unique on import (\"Name (2)\").",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "lighting"
+      ],
+      "type": "object"
+    },
+    "SourceDevice": {
+      "description": "The device a preset file came from.",
+      "properties": {
+        "led_count": {
+          "description": "How many LEDs the device has.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "description": "As OpenRGB reports it (\"Logitech G815 RGB Mechanical Gaming Keyboard\").",
+          "type": "string"
+        },
+        "vendor": {
+          "description": "As OpenRGB reports it (\"Logitech\").",
+          "type": "string"
+        }
+      },
+      "required": [
+        "vendor",
+        "name",
+        "led_count"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "preset.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "device": {
+      "$ref": "#/$defs/SourceDevice",
+      "description": "The device the preset was made on."
+    },
+    "format": {
+      "description": "Always \"promitrgb-preset\".",
+      "type": "string"
+    },
+    "preset": {
+      "$ref": "#/$defs/Preset",
+      "description": "Group key lists in here are complete, not a fallback."
+    },
+    "version": {
+      "description": "Format version; PromitRGB refuses files newer than it understands.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "device",
+    "preset"
+  ],
+  "title": "PromitRGB preset file",
+  "type": "object"
+}

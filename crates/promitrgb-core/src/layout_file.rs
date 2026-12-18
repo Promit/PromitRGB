@@ -24,10 +24,13 @@ use crate::device::Device;
 use crate::layout::{DeviceLayout, KeyRect, LayoutSource, PhysicalLayout, short_label};
 
 /// Which device a layout file is for.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeviceMatch {
+    /// As OpenRGB reports it ("Logitech").
     pub vendor: String,
+    /// As OpenRGB reports it ("Logitech G815 RGB Mechanical Gaming Keyboard").
     pub name: String,
+    /// How many LEDs the device has; the file is used only when this matches.
     pub led_count: usize,
 }
 
@@ -42,13 +45,17 @@ impl DeviceMatch {
 }
 
 /// One placed LED.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct KeyEntry {
     /// The LED's name as OpenRGB reports it ("Key: Escape").
     pub led: String,
+    /// Left edge, in key units (1 = a standard key's width) from the drawing's left.
     pub x: f32,
+    /// Top edge, in key units from the drawing's top.
     pub y: f32,
+    /// Width in key units.
     pub w: f32,
+    /// Height in key units.
     pub h: f32,
     /// What to print on the key; generated from the LED name when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -56,8 +63,9 @@ pub struct KeyEntry {
 }
 
 /// The contents of a layout file.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LayoutFile {
+    /// Which device this file draws.
     pub device: DeviceMatch,
     /// Only for this keyboard shape; both when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -68,8 +76,11 @@ pub struct LayoutFile {
     /// 0..1; below 1 lets the image show through the keys.
     #[serde(default = "one")]
     pub key_opacity: f32,
+    /// The drawing's width in key units.
     pub width: f32,
+    /// The drawing's height in key units.
     pub height: f32,
+    /// The LEDs to draw. LEDs not listed are hidden.
     pub keys: Vec<KeyEntry>,
 }
 

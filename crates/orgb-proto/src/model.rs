@@ -9,6 +9,11 @@ use crate::wire::{Reader, Writer};
 /// red, green, blue, then an unused byte.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[cfg_attr(
+    feature = "schemars",
+    schemars(description = "An RGB colour, each channel 0-255.")
+)]
 pub struct Color {
     pub r: u8,
     pub g: u8,
@@ -76,6 +81,7 @@ macro_rules! wire_enum {
         $(#[$meta])*
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+        #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
         pub enum $name {
             $( $variant, )*
             /// A value newer than this crate. Kept so it round-trips.

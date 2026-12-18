@@ -13,6 +13,8 @@ cargo test --workspace --all-features
 cargo deny check licenses bans sources
 ```
 
+File formats are documented in `docs/file-formats.md`; the JSON Schemas in `docs/schemas/` are generated from the Rust types. After changing a file type, regenerate them with `PROMITRGB_UPDATE_SCHEMAS=1 cargo test -p promitrgb-core schemas` (a test fails until you do).
+
 ## Milestones
 
 | Milestone | Branch | State | Notes |
