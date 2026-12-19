@@ -114,8 +114,8 @@ impl PromitApp {
             PromptLevel::Info,
             &format!("Save {} to {}?", mode.name, device),
             Some(
-                "It's written to the device's onboard memory and stays there, even when \
-                 PromitRGB isn't running.",
+                "The mode is written to the device's onboard memory and will stay active \
+                 even when PromitRGB isn't running.",
             ),
             &[
                 PromptButton::Other("Save".into()),
