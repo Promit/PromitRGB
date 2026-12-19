@@ -5,7 +5,9 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, IconName, Sizable as _, h_flex};
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, IconName, Sizable as _, h_flex, v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use promitrgb_core::device::Device;
@@ -20,6 +22,11 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
     let dl = file.map(|f| &f.lighting).unwrap_or(&empty);
     let active = dl.active.clone();
     let modified = dl.is_modified();
+    // Saved before presets had ids: profiles can't use it until it's saved again.
+    let needs_id = active
+        .as_deref()
+        .and_then(|n| dl.preset(n))
+        .is_some_and(|p| p.id.is_none());
 
     let mut row = h_flex().gap_1().items_center().flex_wrap().child(
         div()
@@ -79,15 +86,20 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
         );
     }
 
-    row.child(div().w(px(8.)))
+    let row = row
+        .child(div().w(px(8.)))
         .child(
             Button::new("preset-save")
                 .icon(IconName::Check)
                 .label("Save")
                 .small()
                 .ghost()
-                .tooltip("Save the current lighting into this preset")
-                .disabled(active.is_none() || !modified)
+                .tooltip(if needs_id {
+                    "Save this preset again, so profiles can use it"
+                } else {
+                    "Save the current lighting into this preset"
+                })
+                .disabled(active.is_none() || !(modified || needs_id))
                 .on_click(cx.listener(|app, _, _, cx| app.save_preset(cx))),
         )
         .child(
@@ -155,5 +167,13 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
                 .ghost()
                 .tooltip("Add presets from files (you can pick several) and switch to the last one")
                 .on_click(cx.listener(|app, _, window, cx| app.import_presets(window, cx))),
+        );
+    v_flex().gap_1().child(row).when(needs_id, |c| {
+        c.child(
+            div()
+                .text_sm()
+                .text_color(theme.danger)
+                .child("Saved by an older PromitRGB: save it again to use it in profiles."),
         )
+    })
 }

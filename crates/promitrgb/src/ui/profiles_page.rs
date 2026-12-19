@@ -9,7 +9,7 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use promitrgb_core::device::DeviceKey;
-use promitrgb_core::profiles::{Profile, ProfileEntry};
+use promitrgb_core::profiles::Profile;
 
 use super::page::page;
 use super::style::size;
@@ -103,7 +103,7 @@ fn overview(app: &PromitApp, cx: &mut Context<PromitApp>) -> AnyElement {
 /// One profile: its name and actions, then its devices.
 fn profile_page(app: &PromitApp, profile: &Profile, cx: &mut Context<PromitApp>) -> AnyElement {
     let theme = cx.theme().clone();
-    let renaming = app.renaming == Some(Renaming::Profile(profile.name.clone()));
+    let renaming = app.renaming == Some(Renaming::Profile(profile.id.clone()));
     let in_effect = app.profile_in_effect(profile);
     let title = if renaming {
         div()
@@ -195,14 +195,10 @@ fn device_row(
     cx: &mut Context<PromitApp>,
 ) -> impl IntoElement {
     let theme = cx.theme().clone();
-    let chosen = profile.preset_for(key).map(str::to_string);
-    let presets = app.preset_names(key);
-    let state = chosen.as_ref().map(|p| {
-        app.entry_state(&ProfileEntry {
-            device: key.clone(),
-            preset: p.clone(),
-        })
-    });
+    let entry = profile.entry_for(key);
+    let chosen = entry.map(|e| e.preset_id.clone());
+    let presets = app.preset_choices(key);
+    let state = entry.map(|e| app.entry_state(e));
     let note = match state {
         Some(EntryState::NotConnected) => Some("Not connected: skipped"),
         Some(EntryState::Paused) => Some("Paused: skipped"),
@@ -210,7 +206,7 @@ fn device_row(
         _ if chosen.is_none() && presets.is_empty() => Some("No presets yet"),
         _ => None,
     };
-    let label = chosen.clone().unwrap_or_else(|| "Not included".to_string());
+    let label = entry.map_or_else(|| "Not included".to_string(), |e| app.entry_preset_name(e));
     let device_icon = app
         .device_type_of(key)
         .map_or("icons/cpu.svg", super::side_panel::device_icon);
@@ -239,19 +235,25 @@ fn device_row(
         if !presets.is_empty() {
             menu = menu.separator();
         }
-        for name in &presets {
-            let (k2, this2, n) = (k.clone(), this.clone(), name.clone());
-            menu = menu.item(
-                PopupMenuItem::new(name.clone())
-                    .checked(current.as_deref() == Some(name.as_str()))
-                    .on_click(move |_, _, cx| {
-                        this2
-                            .update(cx, |app, cx| {
-                                app.set_profile_preset(&k2, Some(n.clone()), cx)
-                            })
-                            .ok();
-                    }),
-            );
+        for (id, name) in &presets {
+            let Some(id) = id.clone() else {
+                // Saved before presets had ids: it has to be saved again first.
+                menu = menu.item(
+                    PopupMenuItem::new(format!("{name} (save it again to use it)")).disabled(true),
+                );
+                continue;
+            };
+            let checked = current.as_deref() == Some(id.as_str());
+            let (k2, this2, choice) = (k.clone(), this.clone(), (id, name.clone()));
+            menu = menu.item(PopupMenuItem::new(name.clone()).checked(checked).on_click(
+                move |_, _, cx| {
+                    this2
+                        .update(cx, |app, cx| {
+                            app.set_profile_preset(&k2, Some(choice.clone()), cx)
+                        })
+                        .ok();
+                },
+            ));
         }
         menu
     });

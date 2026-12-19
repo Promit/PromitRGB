@@ -42,6 +42,7 @@ impl PromitApp {
             (None, None) => promitrgb_core::edit::Lighting::from_colors(d.colors()),
         };
         Some(Preset {
+            id: None,
             name: String::new(),
             mode,
             lighting,
@@ -299,9 +300,9 @@ impl PromitApp {
                 self.create_profile_from_current(&to, cx);
                 return;
             }
-            Renaming::Profile(from) => {
-                let from = from.clone();
-                self.rename_profile(&from, &to, cx);
+            Renaming::Profile(id) => {
+                let id = id.clone();
+                self.rename_profile(&id, &to, cx);
                 cx.notify();
                 return;
             }
@@ -316,7 +317,7 @@ impl PromitApp {
                 if to != from && self.device_file(&key).lighting.rename_preset(&from, &to) {
                     self.unsaved_files.insert(key.clone());
                     self.flush_device_files();
-                    self.follow_preset_rename(&key, &from, &to);
+                    self.follow_preset_rename(&key, &to);
                 }
             }
             Renaming::Group(id) => {

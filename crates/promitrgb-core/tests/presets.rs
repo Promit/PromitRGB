@@ -11,6 +11,7 @@ const FIXTURE: &str = include_str!("../../../fixtures/g815.controllers.json");
 
 fn preset(l: Lighting) -> Preset {
     Preset {
+        id: None,
         name: String::new(),
         mode: None,
         lighting: l,
@@ -129,4 +130,49 @@ fn device_files_round_trip_and_old_files_still_load() {
     assert_eq!(old.palette.saved.len(), 1);
     assert!(old.lighting.presets.is_empty());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn presets_get_ids_that_survive_saves_and_renames() {
+    let mut dl = DeviceLighting::default();
+    let l = Lighting {
+        base: R,
+        ..Default::default()
+    };
+    dl.save_preset("Work", preset(l.clone()));
+    dl.save_preset("Games", preset(l.clone()));
+    let id = dl
+        .preset("Work")
+        .unwrap()
+        .id
+        .clone()
+        .expect("saving gives an id");
+    assert_ne!(dl.preset("Games").unwrap().id.as_ref(), Some(&id));
+    // Saving over it, or renaming it, keeps the id.
+    dl.save_preset(
+        "Work",
+        preset(Lighting {
+            base: G,
+            ..l.clone()
+        }),
+    );
+    assert!(dl.rename_preset("Work", "Office"));
+    assert_eq!(dl.preset_by_id(&id).unwrap().name, "Office");
+    // An import is a preset of its own, whatever id it was exported with.
+    let mut copy = dl.preset("Office").unwrap().clone();
+    copy.name = "Office".into();
+    let name = dl.import_preset(copy);
+    assert_eq!(name, "Office (2)");
+    let imported = dl.preset(&name).unwrap().id.clone().unwrap();
+    assert_ne!(imported, id);
+}
+
+#[test]
+fn presets_saved_before_ids_get_one_when_saved_again() {
+    let json = r#"{"presets": [{"name": "Old", "lighting": {"base": [255, 0, 0]}}]}"#;
+    let mut dl: DeviceLighting = serde_json::from_str(json).unwrap();
+    assert_eq!(dl.preset("Old").unwrap().id, None);
+    let state = dl.preset("Old").unwrap().clone();
+    dl.save_preset("Old", state);
+    assert!(dl.preset("Old").unwrap().id.is_some());
 }

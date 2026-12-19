@@ -1,10 +1,12 @@
 //! Profiles: named sets of device presets, applied together.
 //!
 //! A profile holds no lighting of its own. Each entry names a device and one of that
-//! device's presets, by name; applying the profile applies those presets, and devices
-//! it doesn't name are left alone. Renaming a preset renames it in every profile that
-//! uses it. A deleted preset (or a device that isn't connected) leaves its entry in
-//! place, reported as missing, so nothing is lost if it comes back.
+//! device's presets, by the preset's id ([`crate::ids`]); applying the profile applies
+//! those presets, and devices it doesn't name are left alone. Entries also keep the
+//! preset's name, only so the file reads well: renaming a preset changes nothing a
+//! profile depends on. A deleted preset (or a device that isn't connected) leaves its
+//! entry in place, reported as missing. Profiles are found by their id too, so the
+//! tray (and later, games) survive renames.
 //!
 //! Each profile is its own file in the `profiles` folder of the settings folder.
 
@@ -24,39 +26,52 @@ const VERSION: u32 = 1;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProfileEntry {
     pub device: DeviceKey,
-    /// The device's preset, by name.
+    /// The device's preset, by id.
+    pub preset_id: String,
+    /// The preset's name when last seen, for people reading the file. Never used to
+    /// find the preset.
     pub preset: String,
 }
 
 /// A named set of device presets.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Profile {
+    /// What the tray and other settings refer to it by, so they survive renames.
+    pub id: String,
     pub name: String,
     pub entries: Vec<ProfileEntry>,
 }
 
 impl Profile {
-    /// The preset this profile applies to `device`, if it includes it.
-    pub fn preset_for(&self, device: &DeviceKey) -> Option<&str> {
-        self.entries
-            .iter()
-            .find(|e| &e.device == device)
-            .map(|e| e.preset.as_str())
+    /// A new, empty profile with a new id.
+    pub fn new(name: &str) -> Self {
+        Self {
+            id: crate::ids::new_id(name),
+            name: name.to_string(),
+            entries: Vec::new(),
+        }
     }
 
-    /// Includes `device` with `preset`, or leaves it out with `None`.
-    pub fn set_preset(&mut self, device: &DeviceKey, preset: Option<String>) {
-        match (
-            self.entries.iter().position(|e| &e.device == device),
-            preset,
-        ) {
-            (Some(i), Some(p)) => self.entries[i].preset = p,
+    /// This profile's entry for `device`, if it includes it.
+    pub fn entry_for(&self, device: &DeviceKey) -> Option<&ProfileEntry> {
+        self.entries.iter().find(|e| &e.device == device)
+    }
+
+    /// Includes `device` with the preset `(id, name)`, or leaves it out with `None`.
+    pub fn set_preset(&mut self, device: &DeviceKey, preset: Option<(String, String)>) {
+        let at = self.entries.iter().position(|e| &e.device == device);
+        match (at, preset) {
+            (Some(i), Some((id, name))) => {
+                self.entries[i].preset_id = id;
+                self.entries[i].preset = name;
+            }
             (Some(i), None) => {
                 self.entries.remove(i);
             }
-            (None, Some(p)) => self.entries.push(ProfileEntry {
+            (None, Some((id, name))) => self.entries.push(ProfileEntry {
                 device: device.clone(),
-                preset: p,
+                preset_id: id,
+                preset: name,
             }),
             (None, None) => {}
         }
@@ -130,12 +145,16 @@ impl Profiles {
         self.items.iter().map(|(_, p)| p)
     }
 
-    pub fn names(&self) -> Vec<String> {
-        self.iter().map(|p| p.name.clone()).collect()
+    /// Each profile's id and name, in order.
+    pub fn list(&self) -> Vec<(String, String)> {
+        self.iter()
+            .map(|p| (p.id.clone(), p.name.clone()))
+            .collect()
     }
 
-    pub fn get(&self, name: &str) -> Option<&Profile> {
-        self.iter().find(|p| p.name == name)
+    /// The profile with this id.
+    pub fn get(&self, id: &str) -> Option<&Profile> {
+        self.iter().find(|p| p.id == id)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -150,7 +169,7 @@ impl Profiles {
             .unwrap()
     }
 
-    /// Whether `name` is free for a profile (other than the one now called `current`).
+    /// Whether `name` is free for a profile (other than the one with the id `current`).
     /// Names that only differ in case, or would share a file, count as taken.
     pub fn check_name(&self, name: &str, current: Option<&str>) -> Result<(), NameError> {
         let name = name.trim();
@@ -159,7 +178,7 @@ impl Profiles {
         }
         let stem = file_stem(name);
         let taken = self.iter().any(|p| {
-            Some(p.name.as_str()) != current
+            Some(p.id.as_str()) != current
                 && (p.name.eq_ignore_ascii_case(name) || file_stem(&p.name) == stem)
         });
         if taken { Err(NameError::Taken) } else { Ok(()) }
@@ -174,9 +193,9 @@ impl Profiles {
         Ok(())
     }
 
-    /// Replaces the profile called `profile.name` and writes its file.
+    /// Replaces the profile with `profile.id` and writes its file.
     pub fn update(&mut self, profile: Profile) -> std::io::Result<()> {
-        let Some(slot) = self.items.iter_mut().find(|(_, p)| p.name == profile.name) else {
+        let Some(slot) = self.items.iter_mut().find(|(_, p)| p.id == profile.id) else {
             return self.add(profile);
         };
         write(&slot.0, &profile)?;
@@ -184,22 +203,22 @@ impl Profiles {
         Ok(())
     }
 
-    /// Renames a profile, moving it to a file named after it.
-    pub fn rename(&mut self, from: &str, to: &str) -> Result<(), RenameError> {
+    /// Renames the profile with the id `id`, moving it to a file named after it.
+    pub fn rename(&mut self, id: &str, to: &str) -> Result<(), RenameError> {
         let to = to.trim();
-        self.check_name(to, Some(from))?;
-        let Some(i) = self.items.iter().position(|(_, p)| p.name == from) else {
+        self.check_name(to, Some(id))?;
+        let Some(i) = self.items.iter().position(|(_, p)| p.id == id) else {
             return Ok(());
         };
         let old_path = self.items[i].0.clone();
         let mut profile = self.items[i].1.clone();
-        profile.name = to.to_string();
+        let from = std::mem::replace(&mut profile.name, to.to_string());
         // A free file for the new name; the old file counts as free (only case changed).
         self.items.remove(i);
         let path = self.free_path(to);
         let result = write(&path, &profile);
         if let Err(e) = result {
-            profile.name = from.to_string();
+            profile.name = from;
             self.items.insert(i, (old_path, profile));
             return Err(e.into());
         }
@@ -211,9 +230,9 @@ impl Profiles {
         Ok(())
     }
 
-    /// Deletes a profile and its file.
-    pub fn delete(&mut self, name: &str) -> std::io::Result<()> {
-        if let Some(i) = self.items.iter().position(|(_, p)| p.name == name) {
+    /// Deletes the profile with the id `id`, and its file.
+    pub fn delete(&mut self, id: &str) -> std::io::Result<()> {
+        if let Some(i) = self.items.iter().position(|(_, p)| p.id == id) {
             let (path, _) = self.items.remove(i);
             match std::fs::remove_file(&path) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
@@ -223,26 +242,26 @@ impl Profiles {
         Ok(())
     }
 
-    /// A device's preset was renamed: every profile using it follows, and is written.
-    /// Returns the profiles changed.
+    /// A device's preset was renamed: profiles using it get the new name as their
+    /// label (they find it by id either way). Returns the profiles changed.
     pub fn preset_renamed(
         &mut self,
         device: &DeviceKey,
-        from: &str,
+        preset_id: &str,
         to: &str,
     ) -> std::io::Result<Vec<String>> {
         let mut changed = Vec::new();
         for (path, p) in &mut self.items {
             let mut touched = false;
             for e in &mut p.entries {
-                if &e.device == device && e.preset == from {
+                if &e.device == device && e.preset_id == preset_id && e.preset != to {
                     e.preset = to.to_string();
                     touched = true;
                 }
             }
             if touched {
                 write(path, p)?;
-                changed.push(p.name.clone());
+                changed.push(p.id.clone());
             }
         }
         Ok(changed)

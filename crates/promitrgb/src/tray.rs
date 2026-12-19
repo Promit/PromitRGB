@@ -10,7 +10,7 @@ use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, 
 pub enum TrayAction {
     Show,
     Quit,
-    /// Apply the profile with this name.
+    /// Apply the profile with this id.
     ApplyProfile(String),
     /// Not from the tray: the computer woke from sleep.
     Woke,
@@ -21,7 +21,7 @@ pub struct Tray {
     icon: TrayIcon,
 }
 
-/// Menu item ids for profiles: this prefix, then the profile's name.
+/// Menu item ids for profiles: this prefix, then the profile's id.
 const PROFILE_ID: &str = "profile:";
 
 impl std::fmt::Debug for Tray {
@@ -33,7 +33,10 @@ impl std::fmt::Debug for Tray {
 impl Tray {
     /// Puts the icon in the tray, sending clicks to `actions`. `None` when there is no
     /// tray to put it in (or it couldn't be made): then closing the window must quit.
-    pub fn new(actions: async_channel::Sender<TrayAction>, profiles: &[String]) -> Option<Self> {
+    pub fn new(
+        actions: async_channel::Sender<TrayAction>,
+        profiles: &[(String, String)],
+    ) -> Option<Self> {
         let menu = match menu(profiles) {
             Ok(m) => m,
             Err(e) => {
@@ -48,7 +51,7 @@ impl Tray {
                 "open" => TrayAction::Show,
                 "quit" => TrayAction::Quit,
                 _ => match id.strip_prefix(PROFILE_ID) {
-                    Some(name) => TrayAction::ApplyProfile(name.to_string()),
+                    Some(id) => TrayAction::ApplyProfile(id.to_string()),
                     None => return,
                 },
             };
@@ -99,7 +102,7 @@ impl Tray {
 
 impl Tray {
     /// Lists these profiles in the menu.
-    pub fn set_profiles(&self, profiles: &[String]) {
+    pub fn set_profiles(&self, profiles: &[(String, String)]) {
         match menu(profiles) {
             Ok(m) => self.icon.set_menu(Some(Box::new(m))),
             Err(e) => log::warn!("tray menu: {e}"),
@@ -107,19 +110,19 @@ impl Tray {
     }
 }
 
-/// Open, the profiles (in a submenu, when there are any), and Quit.
-fn menu(profiles: &[String]) -> tray_icon::menu::Result<Menu> {
+/// Open, the profiles (`(id, name)`, in a submenu when there are any), and Quit.
+fn menu(profiles: &[(String, String)]) -> tray_icon::menu::Result<Menu> {
     let open = MenuItem::with_id(MenuId::new("open"), "Open PromitRGB", true, None);
     let quit = MenuItem::with_id(MenuId::new("quit"), "Quit PromitRGB", true, None);
     let menu = Menu::new();
     menu.append(&open)?;
     if !profiles.is_empty() {
         let sub = Submenu::new("Apply profile", true);
-        for name in profiles {
+        for (id, name) in profiles {
             // Menus treat & as a mnemonic marker; && shows one.
             let label = name.replace('&', "&&");
             sub.append(&MenuItem::with_id(
-                MenuId::new(format!("{PROFILE_ID}{name}")),
+                MenuId::new(format!("{PROFILE_ID}{id}")),
                 label,
                 true,
                 None,

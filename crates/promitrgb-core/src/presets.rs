@@ -73,6 +73,11 @@ impl ModeSnapshot {
 /// A named snapshot of a device's lighting.
 #[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Preset {
+    /// What profiles refer to it by, so they survive renames ([`crate::ids`]). Given
+    /// when the preset is saved. A preset saved before PromitRGB had ids has none: it
+    /// can't be used in a profile until it's saved again. Not set on a working state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     /// Shown in the preset row. Made unique on import ("Name (2)").
     pub name: String,
     /// `None` for presets made before the device reported modes.
@@ -98,6 +103,11 @@ pub struct DeviceLighting {
 impl DeviceLighting {
     pub fn preset(&self, name: &str) -> Option<&Preset> {
         self.presets.iter().find(|p| p.name == name)
+    }
+
+    /// The preset with this id.
+    pub fn preset_by_id(&self, id: &str) -> Option<&Preset> {
+        self.presets.iter().find(|p| p.id.as_deref() == Some(id))
     }
 
     /// Takes group membership from a lighting being edited: its groups become the
@@ -141,14 +151,20 @@ impl DeviceLighting {
     }
 
     /// Saves `state` as the preset `name` (replacing one with that name) and makes it
-    /// active.
+    /// active. A replaced preset keeps its id; a new one, or one without an id (saved
+    /// before PromitRGB had ids), gets a new id.
     pub fn save_preset(&mut self, name: &str, state: Preset) {
+        let existing = self.presets.iter().position(|x| x.name == name);
+        let id = existing
+            .and_then(|i| self.presets[i].id.clone())
+            .unwrap_or_else(|| crate::ids::new_id(name));
         let p = Preset {
+            id: Some(id),
             name: name.to_string(),
             ..state
         };
-        match self.presets.iter_mut().find(|x| x.name == name) {
-            Some(x) => *x = p,
+        match existing {
+            Some(i) => self.presets[i] = p,
             None => self.presets.push(p),
         }
         self.active = Some(name.to_string());

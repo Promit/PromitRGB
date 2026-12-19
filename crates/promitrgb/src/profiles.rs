@@ -59,9 +59,9 @@ impl PromitApp {
         Profiles::load(&Profiles::dir_in(&config_dir()))
     }
 
-    /// Shows the profile `name` on the Profiles page.
-    pub fn select_profile(&mut self, name: Option<String>, cx: &mut Context<Self>) {
-        self.selected_profile = name;
+    /// Shows the profile with the id `id` on the Profiles page.
+    pub fn select_profile(&mut self, id: Option<String>, cx: &mut Context<Self>) {
+        self.selected_profile = id;
         self.profile_error = None;
         self.section = Section::Profiles;
         self.load_profile_device_files();
@@ -99,12 +99,28 @@ impl PromitApp {
         out
     }
 
-    /// A device's preset names, from its file.
-    pub fn preset_names(&self, key: &DeviceKey) -> Vec<String> {
+    /// A device's presets as `(id, name)`, from its file. A preset saved before presets
+    /// had ids has none, and can't be picked until it's saved again.
+    pub fn preset_choices(&self, key: &DeviceKey) -> Vec<(Option<String>, String)> {
         self.files
             .get(key)
-            .map(|f| f.lighting.presets.iter().map(|p| p.name.clone()).collect())
+            .map(|f| {
+                f.lighting
+                    .presets
+                    .iter()
+                    .map(|p| (p.id.clone(), p.name.clone()))
+                    .collect()
+            })
             .unwrap_or_default()
+    }
+
+    /// The name of the preset an entry points at: as the device has it now, or as the
+    /// profile last saw it when the device's file doesn't have it.
+    pub fn entry_preset_name(&self, entry: &ProfileEntry) -> String {
+        self.files
+            .get(&entry.device)
+            .and_then(|f| f.lighting.preset_by_id(&entry.preset_id))
+            .map_or_else(|| entry.preset.clone(), |p| p.name.clone())
     }
 
     pub fn entry_state(&self, entry: &ProfileEntry) -> EntryState {
@@ -115,7 +131,7 @@ impl PromitApp {
         } else if self
             .files
             .get(&entry.device)
-            .and_then(|f| f.lighting.preset(&entry.preset))
+            .and_then(|f| f.lighting.preset_by_id(&entry.preset_id))
             .is_none()
         {
             EntryState::PresetMissing
@@ -137,7 +153,14 @@ impl PromitApp {
             let Some(f) = self.files.get(&e.device) else {
                 return false;
             };
-            if f.lighting.active.as_deref() != Some(e.preset.as_str()) || f.lighting.is_modified() {
+            let active = f
+                .lighting
+                .active
+                .as_deref()
+                .and_then(|a| f.lighting.preset(a));
+            if active.and_then(|p| p.id.as_deref()) != Some(e.preset_id.as_str())
+                || f.lighting.is_modified()
+            {
                 return false;
             }
             any = true;
@@ -148,13 +171,8 @@ impl PromitApp {
     /// Applies a profile: each connected device it names switches to its preset. Devices
     /// it doesn't name, and ones it can't reach, are left as they are. `window` is the
     /// window's, when there is one, to bring the shown device's controls up to date.
-    pub fn apply_profile(
-        &mut self,
-        name: &str,
-        window: Option<&mut Window>,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(profile) = self.profiles.get(name).cloned() else {
+    pub fn apply_profile(&mut self, id: &str, window: Option<&mut Window>, cx: &mut Context<Self>) {
+        let Some(profile) = self.profiles.get(id).cloned() else {
             return;
         };
         self.load_profile_device_files();
@@ -165,20 +183,20 @@ impl PromitApp {
                 continue;
             }
             let f = self.device_file(&e.device);
-            let Some(p) = f.lighting.preset(&e.preset).cloned() else {
+            let Some(p) = f.lighting.preset_by_id(&e.preset_id).cloned() else {
                 continue;
             };
+            f.lighting.active = Some(p.name.clone());
             let state = Preset {
                 lighting: f.lighting.lighting_for(&p),
                 ..p
             };
-            f.lighting.active = Some(e.preset.clone());
             self.apply_state(&e.device, &state, true);
             self.note_working_state_for(&e.device);
             applied += 1;
             shown_changed |= self.selected.as_ref() == Some(&e.device);
         }
-        log::info!("applied profile {name}: {applied} device(s)");
+        log::info!("applied profile {}: {applied} device(s)", profile.name);
         if shown_changed {
             self.color_selection = None;
             match window {
@@ -205,7 +223,8 @@ impl PromitApp {
 
     /// Makes the profile `name` from what every connected device shows now. A device
     /// showing one of its presets unchanged is included with that preset; any other
-    /// gets a new preset of what it shows, named after the profile.
+    /// gets a new preset of what it shows, named after the profile. (So does one whose
+    /// preset was saved before presets had ids: profiles can't use that one.)
     pub(crate) fn create_profile_from_current(&mut self, name: &str, cx: &mut Context<Self>) {
         let name = name.trim().to_string();
         if let Err(e) = self.profiles.check_name(&name, None) {
@@ -230,29 +249,32 @@ impl PromitApp {
                 .as_ref()
                 .and_then(|a| f.lighting.preset(a))
                 .filter(|p| p.mode == state.mode && f.lighting.lighting_for(p) == state.lighting)
-                .map(|p| p.name.clone());
-            let preset = match unchanged {
+                .and_then(|p| Some((p.id.clone()?, p.name.clone())));
+            let (preset_id, preset) = match unchanged {
                 Some(p) => p,
                 None => {
                     let preset = free_preset_name(&name, |n| f.lighting.preset(n).is_some());
                     f.lighting.save_preset(&preset, state);
-                    preset
+                    let id = f.lighting.preset(&preset).and_then(|p| p.id.clone());
+                    (id.expect("a saved preset has an id"), preset)
                 }
             };
             self.note_working_state_for(&key);
             entries.push(ProfileEntry {
                 device: key,
+                preset_id,
                 preset,
             });
         }
         self.flush_device_files();
         let profile = Profile {
-            name: name.clone(),
             entries,
+            ..Profile::new(&name)
         };
+        let id = profile.id.clone();
         match self.profiles.add(profile) {
             Ok(()) => {
-                self.selected_profile = Some(name);
+                self.selected_profile = Some(id);
                 self.profile_error = None;
                 self.profiles_changed(cx);
             }
@@ -261,11 +283,12 @@ impl PromitApp {
         cx.notify();
     }
 
-    /// Includes a device in the shown profile with `preset`, or leaves it out.
+    /// Includes a device in the shown profile with the preset `(id, name)`, or leaves it
+    /// out.
     pub fn set_profile_preset(
         &mut self,
         device: &DeviceKey,
-        preset: Option<String>,
+        preset: Option<(String, String)>,
         cx: &mut Context<Self>,
     ) {
         let Some(mut p) = self
@@ -284,20 +307,26 @@ impl PromitApp {
     }
 
     pub fn start_profile_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(name) = self.selected_profile.clone() {
-            self.profile_error = None;
-            self.begin_rename(Renaming::Profile(name.clone()), name, window, cx);
-        }
+        let Some(p) = self
+            .selected_profile
+            .as_deref()
+            .and_then(|id| self.profiles.get(id))
+        else {
+            return;
+        };
+        let (id, name) = (p.id.clone(), p.name.clone());
+        self.profile_error = None;
+        self.begin_rename(Renaming::Profile(id), name, window, cx);
     }
 
-    pub(crate) fn rename_profile(&mut self, from: &str, to: &str, cx: &mut Context<Self>) {
+    /// Renames the profile with the id `id`.
+    pub(crate) fn rename_profile(&mut self, id: &str, to: &str, cx: &mut Context<Self>) {
         let to = to.trim();
-        if to == from {
+        if self.profiles.get(id).is_none_or(|p| p.name == to) {
             return;
         }
-        match self.profiles.rename(from, to) {
+        match self.profiles.rename(id, to) {
             Ok(()) => {
-                self.selected_profile = Some(to.to_string());
                 self.profile_error = None;
                 self.profiles_changed(cx);
             }
@@ -307,9 +336,14 @@ impl PromitApp {
 
     /// Asks before deleting the shown profile. Its presets stay with their devices.
     pub fn confirm_delete_profile(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(name) = self.selected_profile.clone() else {
+        let Some(p) = self
+            .selected_profile
+            .as_deref()
+            .and_then(|id| self.profiles.get(id))
+        else {
             return;
         };
+        let (id, name) = (p.id.clone(), p.name.clone());
         let answer = window.prompt(
             PromptLevel::Warning,
             &format!("Delete the profile \"{name}\"?"),
@@ -323,7 +357,7 @@ impl PromitApp {
         cx.spawn(async move |this, cx| {
             if answer.await == Ok(0) {
                 this.update(cx, |app, cx| {
-                    match app.profiles.delete(&name) {
+                    match app.profiles.delete(&id) {
                         Ok(()) => {
                             app.selected_profile = None;
                             app.profiles_changed(cx);
@@ -340,16 +374,25 @@ impl PromitApp {
         .detach();
     }
 
-    /// A device's preset was renamed: profiles using it follow.
-    pub(crate) fn follow_preset_rename(&mut self, device: &DeviceKey, from: &str, to: &str) {
-        if let Err(e) = self.profiles.preset_renamed(device, from, to) {
-            log::warn!("couldn't update profiles for the renamed preset: {e}");
+    /// A device's preset was renamed: profiles using it get the new name as their
+    /// label. They find it by id, so a failure here only leaves an old label.
+    pub(crate) fn follow_preset_rename(&mut self, device: &DeviceKey, to: &str) {
+        let Some(id) = self
+            .files
+            .get(device)
+            .and_then(|f| f.lighting.preset(to))
+            .and_then(|p| p.id.clone())
+        else {
+            return;
+        };
+        if let Err(e) = self.profiles.preset_renamed(device, &id, to) {
+            log::warn!("couldn't update profile labels for the renamed preset: {e}");
         }
     }
 
     /// The list of profiles changed: the tray menu follows.
     pub(crate) fn profiles_changed(&mut self, cx: &mut Context<Self>) {
-        crate::shell::set_tray_profiles(self.profiles.names(), cx);
+        crate::shell::set_tray_profiles(self.profiles.list(), cx);
     }
 }
 

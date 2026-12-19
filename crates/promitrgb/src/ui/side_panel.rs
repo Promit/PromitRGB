@@ -208,28 +208,23 @@ fn profile_list(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoElemen
     let theme = cx.theme().clone();
     let mut list = v_flex().gap_px().pl(size::SIDEBAR_INDENT);
     for p in app.profiles.iter() {
-        let name = p.name.clone();
+        let (id, name) = (p.id.clone(), p.name.clone());
         let active =
-            app.section == Section::Profiles && app.selected_profile.as_deref() == Some(&name);
+            app.section == Section::Profiles && app.selected_profile.as_deref() == Some(&id);
         let in_effect = app.profile_in_effect(p);
         list = list.child(
-            row(
-                SharedString::from(format!(
-                    "profile-{}",
-                    promitrgb_core::profiles::file_stem(&name)
-                )),
-                active,
-                cx,
-            )
-            .child(div().flex_1().min_w_0().truncate().child(name.clone()))
-            .when(in_effect, |r| {
-                r.child(
-                    Icon::new(IconName::Check)
-                        .size_3p5()
-                        .text_color(theme.muted_foreground),
-                )
-            })
-            .on_click(cx.listener(move |app, _, _, cx| app.select_profile(Some(name.clone()), cx))),
+            row(SharedString::from(format!("profile-{}", id)), active, cx)
+                .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+                .when(in_effect, |r| {
+                    r.child(
+                        Icon::new(IconName::Check)
+                            .size_3p5()
+                            .text_color(theme.muted_foreground),
+                    )
+                })
+                .on_click(
+                    cx.listener(move |app, _, _, cx| app.select_profile(Some(id.clone()), cx)),
+                ),
         );
     }
     list

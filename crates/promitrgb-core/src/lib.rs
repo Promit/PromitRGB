@@ -9,6 +9,7 @@ pub mod device;
 pub mod device_settings;
 pub mod drivers;
 pub mod edit;
+pub mod ids;
 pub mod layout;
 pub mod layout_file;
 pub mod live;
