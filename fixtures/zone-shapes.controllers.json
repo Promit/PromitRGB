@@ -1633,5 +1633,1908 @@
       "display_name": "",
       "configuration": ""
     }
+  ],
+  [
+    2,
+    {
+      "device_type": "Keyboard",
+      "name": "PromitRGB Test Keyboard with Underglow",
+      "vendor": "PromitRGB test",
+      "description": "Made-up device for trying zone shapes",
+      "version": "1",
+      "serial": "",
+      "location": "TEST: PromitRGB Test Keyboard with Underglow",
+      "active_mode": 0,
+      "modes": [
+        {
+          "name": "Direct",
+          "flags": "HAS_PER_LED_COLOR",
+          "speed_min": 0,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 0,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "PerLed",
+          "colors": []
+        },
+        {
+          "name": "Static",
+          "flags": "HAS_PER_LED_COLOR",
+          "speed_min": 0,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 0,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "PerLed",
+          "colors": []
+        },
+        {
+          "name": "Rainbow",
+          "flags": "HAS_SPEED",
+          "speed_min": 100,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 50,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        },
+        {
+          "name": "Off",
+          "flags": "",
+          "speed_min": 0,
+          "speed_max": 0,
+          "brightness_min": 0,
+          "brightness_max": 0,
+          "colors_min": 0,
+          "colors_max": 0,
+          "speed": 0,
+          "brightness": 0,
+          "direction": "Left",
+          "color_mode": "None",
+          "colors": []
+        }
+      ],
+      "zones": [
+        {
+          "name": "Keyboard",
+          "kind": "Matrix",
+          "leds_min": 132,
+          "leds_max": 132,
+          "leds_count": 132,
+          "matrix_map": {
+            "height": 6,
+            "width": 22,
+            "cells": [
+              4294967295,
+              1,
+              4294967295,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              4294967295,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              4294967295,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55,
+              56,
+              57,
+              58,
+              59,
+              60,
+              61,
+              62,
+              63,
+              64,
+              65,
+              4294967295,
+              67,
+              68,
+              69,
+              70,
+              71,
+              72,
+              73,
+              74,
+              75,
+              76,
+              77,
+              78,
+              79,
+              80,
+              4294967295,
+              4294967295,
+              4294967295,
+              84,
+              85,
+              86,
+              4294967295,
+              4294967295,
+              89,
+              90,
+              91,
+              92,
+              93,
+              94,
+              95,
+              96,
+              97,
+              98,
+              99,
+              100,
+              4294967295,
+              102,
+              4294967295,
+              104,
+              4294967295,
+              106,
+              107,
+              108,
+              109,
+              4294967295,
+              111,
+              112,
+              113,
+              4294967295,
+              4294967295,
+              4294967295,
+              117,
+              4294967295,
+              4294967295,
+              4294967295,
+              121,
+              122,
+              123,
+              124,
+              125,
+              126,
+              127,
+              4294967295,
+              129,
+              130,
+              4294967295
+            ]
+          },
+          "segments": [],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        },
+        {
+          "name": "Underglow",
+          "kind": "Matrix",
+          "leds_min": 66,
+          "leds_max": 66,
+          "leds_count": 66,
+          "matrix_map": {
+            "height": 3,
+            "width": 22,
+            "cells": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55,
+              56,
+              57,
+              58,
+              59,
+              60,
+              61,
+              62,
+              63,
+              64,
+              65
+            ]
+          },
+          "segments": [],
+          "flags": "",
+          "active_mode": -1,
+          "modes": [],
+          "display_name": ""
+        }
+      ],
+      "leds": [
+        {
+          "name": ""
+        },
+        {
+          "name": "Key: Escape"
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": "Key: F1"
+        },
+        {
+          "name": "Key: F2"
+        },
+        {
+          "name": "Key: F3"
+        },
+        {
+          "name": "Key: F4"
+        },
+        {
+          "name": "Key: F5"
+        },
+        {
+          "name": "Key: F6"
+        },
+        {
+          "name": "Key: F7"
+        },
+        {
+          "name": "Key: F8"
+        },
+        {
+          "name": "Key: F9"
+        },
+        {
+          "name": "Key: F10"
+        },
+        {
+          "name": "Key: F11"
+        },
+        {
+          "name": "Key: F12"
+        },
+        {
+          "name": "Key: Print Screen"
+        },
+        {
+          "name": "Key: Scroll Lock"
+        },
+        {
+          "name": "Key: Pause/Break"
+        },
+        {
+          "name": "Key: Media Previous"
+        },
+        {
+          "name": "Key: Media Play/Pause"
+        },
+        {
+          "name": "Key: Media Next"
+        },
+        {
+          "name": "Key: Media Mute"
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": "Key: `"
+        },
+        {
+          "name": "Key: 1"
+        },
+        {
+          "name": "Key: 2"
+        },
+        {
+          "name": "Key: 3"
+        },
+        {
+          "name": "Key: 4"
+        },
+        {
+          "name": "Key: 5"
+        },
+        {
+          "name": "Key: 6"
+        },
+        {
+          "name": "Key: 7"
+        },
+        {
+          "name": "Key: 8"
+        },
+        {
+          "name": "Key: 9"
+        },
+        {
+          "name": "Key: 0"
+        },
+        {
+          "name": "Key: -"
+        },
+        {
+          "name": "Key: ="
+        },
+        {
+          "name": "Key: Backspace"
+        },
+        {
+          "name": "Key: Insert"
+        },
+        {
+          "name": "Key: Home"
+        },
+        {
+          "name": "Key: Page Up"
+        },
+        {
+          "name": "Key: Num Lock"
+        },
+        {
+          "name": "Key: Number Pad /"
+        },
+        {
+          "name": "Key: Number Pad *"
+        },
+        {
+          "name": "Key: Number Pad -"
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": "Key: Tab"
+        },
+        {
+          "name": "Key: Q"
+        },
+        {
+          "name": "Key: W"
+        },
+        {
+          "name": "Key: E"
+        },
+        {
+          "name": "Key: R"
+        },
+        {
+          "name": "Key: T"
+        },
+        {
+          "name": "Key: Y"
+        },
+        {
+          "name": "Key: U"
+        },
+        {
+          "name": "Key: I"
+        },
+        {
+          "name": "Key: O"
+        },
+        {
+          "name": "Key: P"
+        },
+        {
+          "name": "Key: ["
+        },
+        {
+          "name": "Key: ]"
+        },
+        {
+          "name": "Key: \\ (ANSI)"
+        },
+        {
+          "name": "Key: Delete"
+        },
+        {
+          "name": "Key: End"
+        },
+        {
+          "name": "Key: Page Down"
+        },
+        {
+          "name": "Key: Number Pad 7"
+        },
+        {
+          "name": "Key: Number Pad 8"
+        },
+        {
+          "name": "Key: Number Pad 9"
+        },
+        {
+          "name": "Key: Number Pad +"
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": "Key: Caps Lock"
+        },
+        {
+          "name": "Key: A"
+        },
+        {
+          "name": "Key: S"
+        },
+        {
+          "name": "Key: D"
+        },
+        {
+          "name": "Key: F"
+        },
+        {
+          "name": "Key: G"
+        },
+        {
+          "name": "Key: H"
+        },
+        {
+          "name": "Key: J"
+        },
+        {
+          "name": "Key: K"
+        },
+        {
+          "name": "Key: L"
+        },
+        {
+          "name": "Key: ;"
+        },
+        {
+          "name": "Key: '"
+        },
+        {
+          "name": "Key: #"
+        },
+        {
+          "name": "Key: Enter"
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": "Key: Number Pad 4"
+        },
+        {
+          "name": "Key: Number Pad 5"
+        },
+        {
+          "name": "Key: Number Pad 6"
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": "Key: Left Shift"
+        },
+        {
+          "name": "Key: \\ (ISO)"
+        },
+        {
+          "name": "Key: Z"
+        },
+        {
+          "name": "Key: X"
+        },
+        {
+          "name": "Key: C"
+        },
+        {
+          "name": "Key: V"
+        },
+        {
+          "name": "Key: B"
+        },
+        {
+          "name": "Key: N"
+        },
+        {
+          "name": "Key: M"
+        },
+        {
+          "name": "Key: ,"
+        },
+        {
+          "name": "Key: ."
+        },
+        {
+          "name": "Key: /"
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": "Key: Right Shift"
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": "Key: Up Arrow"
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": "Key: Number Pad 1"
+        },
+        {
+          "name": "Key: Number Pad 2"
+        },
+        {
+          "name": "Key: Number Pad 3"
+        },
+        {
+          "name": "Key: Number Pad Enter"
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": "Key: Left Control"
+        },
+        {
+          "name": "Key: Left Windows"
+        },
+        {
+          "name": "Key: Left Alt"
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": "Key: Space"
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": "Key: Right Alt"
+        },
+        {
+          "name": "Key: Right Fn"
+        },
+        {
+          "name": "Key: Menu"
+        },
+        {
+          "name": "Key: Right Control"
+        },
+        {
+          "name": "Key: Left Arrow"
+        },
+        {
+          "name": "Key: Down Arrow"
+        },
+        {
+          "name": "Key: Right Arrow"
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": "Key: Number Pad 0"
+        },
+        {
+          "name": "Key: Number Pad ."
+        },
+        {
+          "name": ""
+        },
+        {
+          "name": "Underglow LED 1"
+        },
+        {
+          "name": "Underglow LED 2"
+        },
+        {
+          "name": "Underglow LED 3"
+        },
+        {
+          "name": "Underglow LED 4"
+        },
+        {
+          "name": "Underglow LED 5"
+        },
+        {
+          "name": "Underglow LED 6"
+        },
+        {
+          "name": "Underglow LED 7"
+        },
+        {
+          "name": "Underglow LED 8"
+        },
+        {
+          "name": "Underglow LED 9"
+        },
+        {
+          "name": "Underglow LED 10"
+        },
+        {
+          "name": "Underglow LED 11"
+        },
+        {
+          "name": "Underglow LED 12"
+        },
+        {
+          "name": "Underglow LED 13"
+        },
+        {
+          "name": "Underglow LED 14"
+        },
+        {
+          "name": "Underglow LED 15"
+        },
+        {
+          "name": "Underglow LED 16"
+        },
+        {
+          "name": "Underglow LED 17"
+        },
+        {
+          "name": "Underglow LED 18"
+        },
+        {
+          "name": "Underglow LED 19"
+        },
+        {
+          "name": "Underglow LED 20"
+        },
+        {
+          "name": "Underglow LED 21"
+        },
+        {
+          "name": "Underglow LED 22"
+        },
+        {
+          "name": "Underglow LED 1"
+        },
+        {
+          "name": "Underglow LED 2"
+        },
+        {
+          "name": "Underglow LED 3"
+        },
+        {
+          "name": "Underglow LED 4"
+        },
+        {
+          "name": "Underglow LED 5"
+        },
+        {
+          "name": "Underglow LED 6"
+        },
+        {
+          "name": "Underglow LED 7"
+        },
+        {
+          "name": "Underglow LED 8"
+        },
+        {
+          "name": "Underglow LED 9"
+        },
+        {
+          "name": "Underglow LED 10"
+        },
+        {
+          "name": "Underglow LED 11"
+        },
+        {
+          "name": "Underglow LED 12"
+        },
+        {
+          "name": "Underglow LED 13"
+        },
+        {
+          "name": "Underglow LED 14"
+        },
+        {
+          "name": "Underglow LED 15"
+        },
+        {
+          "name": "Underglow LED 16"
+        },
+        {
+          "name": "Underglow LED 17"
+        },
+        {
+          "name": "Underglow LED 18"
+        },
+        {
+          "name": "Underglow LED 19"
+        },
+        {
+          "name": "Underglow LED 20"
+        },
+        {
+          "name": "Underglow LED 21"
+        },
+        {
+          "name": "Underglow LED 22"
+        },
+        {
+          "name": "Underglow LED 1"
+        },
+        {
+          "name": "Underglow LED 2"
+        },
+        {
+          "name": "Underglow LED 3"
+        },
+        {
+          "name": "Underglow LED 4"
+        },
+        {
+          "name": "Underglow LED 5"
+        },
+        {
+          "name": "Underglow LED 6"
+        },
+        {
+          "name": "Underglow LED 7"
+        },
+        {
+          "name": "Underglow LED 8"
+        },
+        {
+          "name": "Underglow LED 9"
+        },
+        {
+          "name": "Underglow LED 10"
+        },
+        {
+          "name": "Underglow LED 11"
+        },
+        {
+          "name": "Underglow LED 12"
+        },
+        {
+          "name": "Underglow LED 13"
+        },
+        {
+          "name": "Underglow LED 14"
+        },
+        {
+          "name": "Underglow LED 15"
+        },
+        {
+          "name": "Underglow LED 16"
+        },
+        {
+          "name": "Underglow LED 17"
+        },
+        {
+          "name": "Underglow LED 18"
+        },
+        {
+          "name": "Underglow LED 19"
+        },
+        {
+          "name": "Underglow LED 20"
+        },
+        {
+          "name": "Underglow LED 21"
+        },
+        {
+          "name": "Underglow LED 22"
+        }
+      ],
+      "colors": [
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        },
+        {
+          "r": 0,
+          "g": 0,
+          "b": 0
+        }
+      ],
+      "led_display_names": [],
+      "flags": "LOCAL",
+      "display_name": "",
+      "configuration": ""
+    }
   ]
 ]

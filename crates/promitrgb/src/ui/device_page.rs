@@ -340,7 +340,14 @@ pub fn render(
         .children(zone_tabs)
         .children(zone_size)
         .when(editable, |p| {
-            p.children(segment_buttons(d, segment_zone, physical, &selection, cx))
+            p.children(segment_buttons(
+                d,
+                segment_zone,
+                &layout,
+                physical,
+                &selection,
+                cx,
+            ))
         })
         .map(|p| {
             if layout.keys.is_empty() {
@@ -390,6 +397,7 @@ pub fn render(
 fn segment_buttons(
     d: &Device,
     zone: Option<usize>,
+    shown: &DeviceLayout,
     physical: PhysicalLayout,
     selection: &promitrgb_core::edit::Selection,
     cx: &mut Context<PromitApp>,
@@ -398,7 +406,7 @@ fn segment_buttons(
         .segments(zone)
         .into_iter()
         .map(|(name, leds)| (name, leds.collect()))
-        .chain(promitrgb_core::layout::key_groups(d, physical))
+        .chain(key_groups_in(d, shown, physical))
         .collect();
     if segments.is_empty() {
         return None;
@@ -506,4 +514,22 @@ fn zone_size_row(
                 })),
         )
         .into_any_element()
+}
+
+/// The keyboard's parts, keeping only the LEDs drawn on the tab on show (none on an
+/// underglow's tab, say).
+fn key_groups_in(
+    d: &Device,
+    shown: &DeviceLayout,
+    physical: PhysicalLayout,
+) -> Vec<(String, Vec<usize>)> {
+    let drawn: std::collections::HashSet<usize> = shown.keys.iter().map(|k| k.led).collect();
+    promitrgb_core::layout::key_groups(d, physical)
+        .into_iter()
+        .map(|(name, leds)| {
+            let leds: Vec<usize> = leds.into_iter().filter(|l| drawn.contains(l)).collect();
+            (name, leds)
+        })
+        .filter(|(_, leds)| !leds.is_empty())
+        .collect()
 }

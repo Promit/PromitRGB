@@ -1,6 +1,6 @@
 """Writes zone-shapes.controllers.json: made-up devices covering the zone shapes the real
 fixtures don't (G815: one matrix; iCUE LINK hub: ringed matrices; ASRock board: linear
-and resizable; EVGA card: single lights).
+and resizable; EVGA card: single lights), and a keyboard with a separate underglow.
 
     python fixtures/make_zone_shapes.py
 
@@ -142,8 +142,42 @@ panel = controller(
     ],
 )
 
+# A full-size keyboard with an underglow, reported the way our OpenRGB fork reports
+# keyboards like that: a 6 x 22 key grid whose empty spots are LEDs named "", then a
+# 3 x 22 underglow grid whose LED names repeat on every row.
+K = "Key: "
+KEY_ROWS = [
+    ["", "Escape", "", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11",
+     "F12", "Print Screen", "Scroll Lock", "Pause/Break", "Media Previous",
+     "Media Play/Pause", "Media Next", "Media Mute"],
+    ["", "`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "Backspace",
+     "Insert", "Home", "Page Up", "Num Lock", "Number Pad /", "Number Pad *",
+     "Number Pad -"],
+    ["", "Tab", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\ (ANSI)",
+     "Delete", "End", "Page Down", "Number Pad 7", "Number Pad 8", "Number Pad 9",
+     "Number Pad +"],
+    ["", "Caps Lock", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "#", "Enter",
+     "", "", "", "Number Pad 4", "Number Pad 5", "Number Pad 6", ""],
+    ["", "Left Shift", "\\ (ISO)", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "",
+     "Right Shift", "", "Up Arrow", "", "Number Pad 1", "Number Pad 2", "Number Pad 3",
+     "Number Pad Enter"],
+    ["", "Left Control", "Left Windows", "Left Alt", "", "", "", "Space", "", "", "",
+     "Right Alt", "Right Fn", "Menu", "Right Control", "Left Arrow", "Down Arrow",
+     "Right Arrow", "", "Number Pad 0", "Number Pad .", ""],
+]
+assert all(len(r) == 22 for r in KEY_ROWS)
+key_cells = [i if n else NO_LED for i, n in enumerate(sum(KEY_ROWS, []))]
+key_zone = zone("Keyboard", "Matrix", 132, matrix={"height": 6, "width": 22, "cells": key_cells})
+glow_zone = zone(
+    "Underglow", "Matrix", 66, matrix={"height": 3, "width": 22, "cells": list(range(66))}
+)
+underglow_keyboard = controller("PromitRGB Test Keyboard with Underglow", "Keyboard", [key_zone, glow_zone])
+underglow_keyboard["leds"] = [{"name": K + n if n else ""} for n in sum(KEY_ROWS, [])] + [
+    {"name": f"Underglow LED {x + 1}"} for _ in range(3) for x in range(22)
+]
+
 out = Path(__file__).with_name("zone-shapes.controllers.json")
 out.write_text(
-    json.dumps([[0, strip_controller], [1, panel]], indent=2) + "\n", encoding="utf-8", newline="\n"
+    json.dumps([[0, strip_controller], [1, panel], [2, underglow_keyboard]], indent=2) + "\n", encoding="utf-8", newline="\n"
 )
 print(f"wrote {out}")

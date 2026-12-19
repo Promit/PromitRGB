@@ -6,7 +6,9 @@
 //! 1. [`StandardKeyboard`]: a physical full-size ANSI or ISO keyboard, matched by
 //!    OpenRGB's common key names ("Key: Escape", "Key: Number Pad 7"...). Extra keys
 //!    (G-keys, media keys, logo, lighting) are placed around it by name. This is what
-//!    makes a keyboard look like a keyboard rather than a grid.
+//!    makes a keyboard look like a keyboard rather than a grid. Other zones of the device
+//!    that aren't part of the keyboard's face (an underglow, a light bar) get a captioned
+//!    [`Block`] each, as in [`MatrixGrid`], with the keyboard as the first.
 //! 2. [`MatrixGrid`]: any zone with a matrix map, one cell per matrix position. A device
 //!    with several zones gets one captioned [`Block`] per zone, which the view shows one
 //!    at a time ([`DeviceLayout::block_only`], named by [`DeviceLayout::block_names`]).
@@ -259,10 +261,13 @@ pub fn short_label(name: &str) -> String {
             if let Some(rest) = other.strip_prefix("Number Pad ") {
                 return rest.to_string();
             }
-            // OpenRGB's generic "LED 12" or "Zone name, LED 12": the number is the useful
-            // part.
-            let led = other.rsplit_once(", ").map_or(other, |(_, last)| last);
-            if let Some(n) = led.strip_prefix("LED ")
+            // OpenRGB's generic "LED 12", "Zone name, LED 12" or "Zone name LED 12": the
+            // number is the useful part.
+            let number = other
+                .strip_prefix("LED ")
+                .or_else(|| other.rsplit_once(", LED ").map(|(_, n)| n))
+                .or_else(|| other.rsplit_once(" LED ").map(|(_, n)| n));
+            if let Some(n) = number
                 && n.chars().all(|c| c.is_ascii_digit())
                 && !n.is_empty()
             {
@@ -361,17 +366,62 @@ impl StandardKeyboard {
 }
 
 impl StandardKeyboard {
-    /// Is this mostly a standard keyboard (by its LEDs' key names)?
+    /// Is this (or one of its zones) mostly a standard keyboard, by its LEDs' key names?
     pub fn applies(device: &Device) -> bool {
-        let leds = &device.controller.leds;
-        let known = leds
-            .iter()
-            .filter(|l| {
-                Self::place(key_name(&l.name), PhysicalLayout::Ansi).is_some()
-                    || Self::place(key_name(&l.name), PhysicalLayout::Iso).is_some()
+        Self::key_zone(device).is_some()
+    }
+
+    /// Is `name` (without "Key: ") a key of either standard shape?
+    fn is_standard_key(name: &str) -> bool {
+        Self::place(name, PhysicalLayout::Ansi).is_some()
+            || Self::place(name, PhysicalLayout::Iso).is_some()
+    }
+
+    /// The zone that is the keyboard: the one with the most standard key names, if at
+    /// least 40 and at least half of its named LEDs are keys (OpenRGB names the empty
+    /// spots of a keyboard's grid ""). `Some(None)` for a device without zones, judged
+    /// as a whole.
+    fn key_zone(device: &Device) -> Option<Option<usize>> {
+        let c = &device.controller;
+        let judge = |range: std::ops::Range<usize>| {
+            let leds = c.leds.get(range).unwrap_or_default();
+            let known = leds
+                .iter()
+                .filter(|l| Self::is_standard_key(key_name(&l.name)))
+                .count();
+            let named = leds.iter().filter(|l| !l.name.is_empty()).count();
+            (known >= 40 && known * 2 >= named).then_some(known)
+        };
+        if c.zones.is_empty() {
+            return judge(0..c.leds.len()).map(|_| None);
+        }
+        let starts = c.zone_start_indices();
+        (0..c.zones.len())
+            .filter_map(|zi| {
+                let start = starts[zi];
+                judge(start..start + c.zones[zi].leds_count as usize).map(|known| (known, zi))
             })
-            .count();
-        known >= 40 && known * 2 >= leds.len()
+            // The first zone wins a tie.
+            .max_by_key(|&(known, zi)| (known, std::cmp::Reverse(zi)))
+            .map(|(_, zi)| Some(zi))
+    }
+
+    /// Is a zone other than the keyboard part of the keyboard's face, drawn around it?
+    /// It is when it has keys or lights the board places by name (media keys, G-keys,
+    /// a logo), or only a few LEDs (indicators). Anything bigger (an underglow, a light
+    /// bar) is a zone of its own.
+    fn on_board(device: &Device, zone: usize, start: usize) -> bool {
+        let c = &device.controller;
+        let count = c.zones[zone].leds_count as usize;
+        let leds = c.leds.get(start..start + count).unwrap_or_default();
+        count <= 4
+            || leds.iter().any(|l| {
+                let n = key_name(&l.name);
+                Self::is_standard_key(n)
+                    || is_macro_key(n).is_some()
+                    || n.starts_with("Media")
+                    || n.eq_ignore_ascii_case("Logo")
+            })
     }
 }
 
@@ -467,25 +517,44 @@ fn in_key_group(group: &str, n: &str, physical: PhysicalLayout) -> bool {
 
 impl LayoutSource for StandardKeyboard {
     fn layout(&self, device: &Device, physical: PhysicalLayout) -> Option<DeviceLayout> {
-        let leds = &device.controller.leds;
-        // Only for things that are mostly a standard keyboard.
-        if !Self::applies(device) {
-            return None;
+        let c = &device.controller;
+        let leds = &c.leds;
+        // Only for things that are (or have a zone that is) mostly a standard keyboard.
+        let key_zone = Self::key_zone(device)?;
+        // The LEDs drawn as the keyboard, and the zones shown on their own.
+        let mut board: Vec<usize> = Vec::new();
+        let mut own_zones: Vec<usize> = Vec::new();
+        match key_zone {
+            None => board.extend(0..leds.len()),
+            Some(kz) => {
+                let starts = c.zone_start_indices();
+                for (zi, z) in c.zones.iter().enumerate() {
+                    let start = starts[zi];
+                    let range = start..(start + z.leds_count as usize).min(leds.len());
+                    if zi == kz || (z.leds_count > 0 && Self::on_board(device, zi, start)) {
+                        board.extend(range);
+                    } else if z.leds_count > 0 || c.zone_resizable(zi) {
+                        own_zones.push(zi);
+                    }
+                }
+            }
         }
         let other_shape_only = match physical {
             PhysicalLayout::Ansi => ISO_ONLY,
             PhysicalLayout::Iso => ANSI_ONLY,
         };
-        let has_macro_keys = leds
+        let has_macro_keys = board
             .iter()
-            .any(|l| is_macro_key(key_name(&l.name)).is_some());
+            .any(|&i| is_macro_key(key_name(&leds[i].name)).is_some());
         let dx = if has_macro_keys { MACRO_COLUMN } else { 0. };
 
         let mut out = DeviceLayout::default();
         let mut extras: Vec<usize> = Vec::new();
-        for (i, led) in leds.iter().enumerate() {
+        for &i in &board {
+            let led = &leds[i];
             let name = key_name(&led.name);
-            if other_shape_only.contains(&name) {
+            // Keys of the other shape, and the empty spots of the keyboard's grid.
+            if other_shape_only.contains(&name) || name.is_empty() {
                 out.hidden.push(i);
             } else if let Some((_, x, y, w, h)) = Self::place(name, physical) {
                 out.keys.push(KeyRect {
@@ -512,7 +581,38 @@ impl LayoutSource for StandardKeyboard {
             }
         }
         place_extras(&mut out, device, &extras, dx);
-        Some(out.finish("standard keyboard"))
+        let out = out.finish("standard keyboard");
+        let Some(kz) = key_zone.filter(|_| !own_zones.is_empty()) else {
+            return Some(out);
+        };
+        // The keyboard is the first block, the other zones follow as in [`MatrixGrid`].
+        let mut all = DeviceLayout {
+            hidden: out.hidden,
+            ..DeviceLayout::default()
+        };
+        all.keys = out
+            .keys
+            .into_iter()
+            .map(|k| KeyRect {
+                y: k.y + CAPTION_HEIGHT,
+                ..k
+            })
+            .collect();
+        all.blocks.push(Block {
+            caption: c.zones[kz].name.clone(),
+            zone: kz,
+            keys: 0..all.keys.len(),
+            x: 0.,
+            y: 0.,
+            w: out.width,
+            h: out.height + CAPTION_HEIGHT,
+        });
+        let starts = c.zone_start_indices();
+        let mut y0 = out.height + CAPTION_HEIGHT + BLOCK_GAP_Y;
+        for zi in own_zones {
+            y0 = zone_block(&mut all, device, zi, starts[zi], y0, true);
+        }
+        Some(all.finish("standard keyboard"))
     }
 }
 
@@ -582,7 +682,6 @@ impl LayoutSource for MatrixGrid {
             .filter(|&zi| c.zones[zi].leds_count > 0 || c.zone_resizable(zi))
             .count();
         let captioned = shown > 1;
-        let caption = if captioned { CAPTION_HEIGHT } else { 0. };
         let mut out = DeviceLayout::default();
         let mut y0 = 0.;
         for (zi, z) in c.zones.iter().enumerate() {
@@ -590,30 +689,45 @@ impl LayoutSource for MatrixGrid {
             if z.leds_count == 0 && !c.zone_resizable(zi) {
                 continue;
             }
-            let start = starts[zi];
-            let first = out.keys.len();
-            let (w, h) = match &z.matrix_map {
-                Some(m) if z.kind == ZoneType::Matrix => {
-                    grid(&mut out, device, m, start, y0 + caption);
-                    (m.width as f32, m.height as f32)
-                }
-                _ => wrapped_strip(&mut out, device, start, z.leds_count as usize, y0 + caption),
-            };
-            if captioned {
-                out.blocks.push(Block {
-                    caption: z.name.clone(),
-                    zone: zi,
-                    keys: first..out.keys.len(),
-                    x: 0.,
-                    y: y0,
-                    w,
-                    h: h + caption,
-                });
-            }
-            y0 += h + caption + BLOCK_GAP_Y;
+            y0 = zone_block(&mut out, device, zi, starts[zi], y0, captioned);
         }
         Some(out.finish("matrix map"))
     }
+}
+
+/// Zone `zi` (its LEDs from `start`) at `y0`: a grid when it has a matrix map, else a
+/// wrapped strip, under a caption and as a [`Block`] when `captioned`. Returns where the
+/// next zone goes.
+fn zone_block(
+    out: &mut DeviceLayout,
+    device: &Device,
+    zi: usize,
+    start: usize,
+    y0: f32,
+    captioned: bool,
+) -> f32 {
+    let z = &device.controller.zones[zi];
+    let caption = if captioned { CAPTION_HEIGHT } else { 0. };
+    let first = out.keys.len();
+    let (w, h) = match &z.matrix_map {
+        Some(m) if z.kind == ZoneType::Matrix => {
+            grid(out, device, m, start, y0 + caption);
+            (m.width as f32, m.height as f32)
+        }
+        _ => wrapped_strip(out, device, start, z.leds_count as usize, y0 + caption),
+    };
+    if captioned {
+        out.blocks.push(Block {
+            caption: z.name.clone(),
+            zone: zi,
+            keys: first..out.keys.len(),
+            x: 0.,
+            y: y0,
+            w,
+            h: h + caption,
+        });
+    }
+    y0 + h + caption + BLOCK_GAP_Y
 }
 
 fn grid(out: &mut DeviceLayout, device: &Device, m: &MatrixMap, start: usize, y0: f32) {

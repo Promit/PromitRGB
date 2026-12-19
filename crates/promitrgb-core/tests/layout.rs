@@ -424,9 +424,72 @@ fn generic_led_names_are_shortened_to_their_number() {
     assert_eq!(short_label("LED 12"), "12");
     assert_eq!(short_label("Panel, LED 3"), "3");
     assert_eq!(short_label("Addressable Header 1, LED 40"), "40");
+    assert_eq!(short_label("Underglow LED 7"), "7");
     // Anything else is left alone.
     assert_eq!(short_label("Logo"), "Logo");
     assert_eq!(short_label("Panel, LED strip"), "Panel, LED strip");
     let l = layout_for(&shapes("PromitRGB Test Panel"), PhysicalLayout::Ansi);
     assert_eq!(l.keys[0].label, "1");
+}
+
+#[test]
+fn a_keyboard_with_an_underglow_gets_a_tab_for_each() {
+    let d = shapes("PromitRGB Test Keyboard with Underglow");
+    let l = layout_for(&d, PhysicalLayout::Ansi);
+    assert_eq!(l.source, "standard keyboard");
+    assert_eq!(l.block_names(), vec!["Keyboard", "Underglow"]);
+    // The keyboard block is only the keyboard: a real full-size board, its empty grid
+    // spots and ISO keys hidden, nothing of the underglow strung out under it.
+    let kb = l.block_only(0);
+    assert!(
+        kb.width < 23. && kb.height < 8.,
+        "{} x {}",
+        kb.width,
+        kb.height
+    );
+    let names = |keys: &[promitrgb_core::layout::KeyRect]| -> Vec<String> {
+        keys.iter()
+            .map(|k| d.controller.leds[k.led].name.clone())
+            .collect()
+    };
+    let kb_names = names(&kb.keys);
+    assert!(kb_names.iter().all(|n| n.starts_with("Key: ")));
+    assert!(kb_names.contains(&"Key: Media Mute".to_string()));
+    let enter = key(&l, &d, "Key: Enter");
+    assert_eq!(enter.w, 2.25);
+    assert!(
+        l.hidden
+            .iter()
+            .any(|&i| d.controller.leds[i].name.is_empty())
+    );
+    assert!(
+        l.hidden
+            .iter()
+            .any(|&i| d.controller.leds[i].name == "Key: \\ (ISO)")
+    );
+    // The underglow is its own 22 x 3 grid, labelled by number.
+    let glow = l.block_only(1);
+    assert_eq!(glow.keys.len(), 66);
+    assert_eq!((glow.width, glow.height), (22., 3.));
+    assert!(
+        names(&glow.keys)
+            .iter()
+            .all(|n| n.starts_with("Underglow LED "))
+    );
+    assert_eq!(glow.keys[6].label, "7");
+    // Every LED is drawn once or hidden.
+    let mut seen: Vec<usize> = l
+        .keys
+        .iter()
+        .map(|k| k.led)
+        .chain(l.hidden.iter().copied())
+        .collect();
+    seen.sort();
+    assert_eq!(seen, (0..d.led_count()).collect::<Vec<_>>());
+    // Its key groups are still the keyboard's.
+    assert!(
+        key_groups(&d, PhysicalLayout::Ansi)
+            .iter()
+            .any(|(g, _)| g == "Letters")
+    );
 }
