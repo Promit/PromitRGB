@@ -112,8 +112,11 @@ impl PromitApp {
             .unwrap_or_default();
         let answer = window.prompt(
             PromptLevel::Info,
-            &format!("Save {} to the {}'s flash memory?", mode.name, device),
-            Some("It stays on the device when PromitRGB isn't running."),
+            &format!("Save {} to {}?", mode.name, device),
+            Some(
+                "It's written to the device's onboard memory and stays there, even when \
+                 PromitRGB isn't running.",
+            ),
             &[
                 PromptButton::Other("Save".into()),
                 PromptButton::Cancel("Cancel".into()),
