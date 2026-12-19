@@ -111,6 +111,9 @@ pub struct PromitApp {
     pub speed: Entity<SliderState>,
     /// Which of the active mode's colours the picker edits.
     pub mode_color_index: usize,
+    /// What was last saved to a device's memory. The Save to device button reads
+    /// "Saved" while the device still shows it.
+    pub saved_to_device: Option<SavedToDevice>,
     /// (device, mode, speed) the speed slider last showed, so it follows outside changes.
     pub speed_synced: Option<(DeviceKey, usize, u32)>,
     _poll: Task<()>,
@@ -386,6 +389,7 @@ impl PromitApp {
             _picker: picker_sub,
             speed,
             mode_color_index: 0,
+            saved_to_device: None,
             speed_synced: None,
             unsaved_files: HashSet::new(),
             save_soon,
@@ -705,4 +709,14 @@ impl Render for PromitApp {
             )
             .child(ui::status_bar::render(self, cx))
     }
+}
+
+/// A mode as saved to a device's own memory.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SavedToDevice {
+    pub key: DeviceKey,
+    pub mode_idx: usize,
+    pub mode: orgb_proto::Mode,
+    /// The colours shown, for a per-LED mode.
+    pub colors: Option<Vec<promitrgb_core::Color>>,
 }

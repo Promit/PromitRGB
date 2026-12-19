@@ -58,6 +58,30 @@ impl ModeControls {
     }
 }
 
+/// How a mode can be kept in the device's own memory, so the device shows it without
+/// any software running.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SaveSupport {
+    /// It can't be (or the driver doesn't know how).
+    None,
+    /// Only when asked (OpenRGB's "manual save"): PromitRGB's Save to device button.
+    Manual,
+    /// The device keeps whatever it's set to by itself.
+    Automatic,
+}
+
+impl SaveSupport {
+    pub fn of(mode: &Mode) -> Self {
+        if mode.flags.contains(ModeFlags::MANUAL_SAVE) {
+            Self::Manual
+        } else if mode.flags.contains(ModeFlags::AUTOMATIC_SAVE) {
+            Self::Automatic
+        } else {
+            Self::None
+        }
+    }
+}
+
 /// Whether the device picks the mode's colours itself: not per-LED, and its colour
 /// setting is "none" or "random" (cycles, waves, onboard effects and so on). Neither the
 /// device nor OpenRGB reports those colours. Decided from the colour setting alone, never

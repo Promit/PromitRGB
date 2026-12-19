@@ -408,3 +408,59 @@ fn a_resizable_zone_is_resized_and_the_device_reread() {
     assert_eq!(c.colors.len(), c.leds.len());
     server.with_state(|s| assert_eq!(s.resized_zones, vec![(id, header as i32, 12)]));
 }
+
+#[test]
+fn save_to_device_writes_the_colours_shown_then_saves() {
+    let evga = MockBackend::parse_devices(include_str!(
+        "../../../fixtures/evga-ampere-gpu.controllers.json"
+    ))
+    .unwrap()
+    .remove(0)
+    .1;
+    let leds = evga.leds.len();
+    let server = FakeServer::start(vec![evga]);
+    let backend = LiveBackend::spawn(settings_for(server.addr()));
+    let mut store = DeviceStore::default();
+    wait(&backend, &mut store, "devices", |s| s.devices().len() == 1);
+    let (idx, mode) = {
+        let c = &store.device(1).unwrap().controller;
+        let i = c
+            .modes
+            .iter()
+            .position(|m| m.name == "Direct")
+            .expect("Direct");
+        (i, c.modes[i].clone())
+    };
+    // What the app sends for Save to device in a per-LED mode: the colours, then the save.
+    let blue = vec![Color::rgb(0, 0, 255); leds];
+    backend.send(Command::SetColors {
+        id: 1,
+        colors: blue.clone(),
+    });
+    backend.send(Command::SaveMode {
+        id: 1,
+        mode_idx: idx as u32,
+        mode,
+    });
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while server.with_state(|s| s.saved_modes.is_empty()) {
+        assert!(Instant::now() < deadline, "no save arrived");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    server.with_state(|s| {
+        assert_eq!(s.saved_modes, vec![(1, idx as i32)]);
+        // The colours reached the device before the save.
+        let colours = s
+            .received
+            .iter()
+            .position(|p| matches!(p, orgb_proto::ClientPacket::UpdateLeds { .. }))
+            .expect("colours sent");
+        let save = s
+            .received
+            .iter()
+            .position(|p| matches!(p, orgb_proto::ClientPacket::SaveMode { .. }))
+            .unwrap();
+        assert!(colours < save);
+    });
+    assert_eq!(server.controller(1).unwrap().colors, blue);
+}

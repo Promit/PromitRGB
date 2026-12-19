@@ -1,14 +1,17 @@
 //! The device's hardware modes and the active mode's settings (speed, direction, its own
-//! colours). Changes apply live and are never saved to the device's memory.
+//! colours). Changes apply live; they reach the device's own memory only through Save
+//! to device, for modes that can be saved.
 
 use gpui_kit::component::button::{Button, ButtonGroup};
 use gpui_kit::component::slider::Slider;
-use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, h_flex, v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orgb_proto::DeviceType;
 use promitrgb_core::device::Device;
-use promitrgb_core::modes::{ModeControls, direction_name};
+use promitrgb_core::modes::{ModeControls, SaveSupport, direction_name};
 
 use super::style::{led, size};
 use super::widgets::heading;
@@ -110,6 +113,39 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
                     )
                     .child(g),
             );
+        }
+        match SaveSupport::of(m) {
+            SaveSupport::Manual if !app.is_paused(&d.key) => {
+                let saved = app.saved_to_device_now();
+                controls = controls.child(
+                    Button::new("save-to-device")
+                        .label(if saved {
+                            "Saved to device"
+                        } else {
+                            "Save to device"
+                        })
+                        .outline()
+                        .small()
+                        .disabled(saved)
+                        .tooltip(
+                            "Keep this in the device's own memory, so it shows without PromitRGB",
+                        )
+                        .on_click(
+                            cx.listener(|app, _, window, cx| {
+                                app.confirm_save_to_device(window, cx)
+                            }),
+                        ),
+                );
+            }
+            SaveSupport::Automatic => {
+                controls = controls.child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child("The device keeps this mode by itself."),
+                );
+            }
+            _ => {}
         }
         if !ctl.per_led && ctl.is_empty() {
             controls = controls.child(

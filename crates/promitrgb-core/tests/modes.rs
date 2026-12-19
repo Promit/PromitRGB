@@ -1,6 +1,6 @@
 use orgb_proto::Direction;
 use promitrgb_core::backend::MockBackend;
-use promitrgb_core::modes::{ModeControls, from_fraction, to_fraction};
+use promitrgb_core::modes::{ModeControls, SaveSupport, from_fraction, to_fraction};
 
 const FIXTURE: &str = include_str!("../../../fixtures/g815.controllers.json");
 
@@ -31,4 +31,25 @@ fn fractions_handle_inverted_ranges() {
     assert_eq!(from_fraction(1.0, (200, 10)), 10);
     assert_eq!(from_fraction(0.5, (200, 10)), 105);
     assert_eq!(from_fraction(0.5, (0, 100)), 50);
+}
+
+#[test]
+fn which_modes_can_be_saved_to_the_device() {
+    let g815 = MockBackend::parse_devices(FIXTURE).unwrap().remove(0).1;
+    assert!(
+        g815.modes
+            .iter()
+            .all(|m| SaveSupport::of(m) == SaveSupport::None)
+    );
+    let evga = MockBackend::parse_devices(include_str!(
+        "../../../fixtures/evga-ampere-gpu.controllers.json"
+    ))
+    .unwrap()
+    .remove(0)
+    .1;
+    assert!(
+        evga.modes
+            .iter()
+            .all(|m| SaveSupport::of(m) == SaveSupport::Manual)
+    );
 }
