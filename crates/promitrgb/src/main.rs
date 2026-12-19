@@ -26,6 +26,7 @@ mod layout_files;
 mod modes;
 mod pausing;
 mod presets;
+mod profile_bundles;
 mod profiles;
 mod server_settings;
 mod shell;

@@ -17,6 +17,7 @@ pub mod modes;
 pub mod palette;
 pub mod preset_file;
 pub mod presets;
+pub mod profile_bundle;
 pub mod profiles;
 pub mod schemas;
 pub mod server;

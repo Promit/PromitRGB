@@ -359,7 +359,7 @@ fn resolved_is_none_and_not_direct(app: &PromitApp, key: &DeviceKey) -> bool {
 // ---- exporting and importing one preset as a file ----
 
 /// Where the file dialogs open: Documents if there is one, else the home folder.
-fn dialog_dir() -> std::path::PathBuf {
+pub(crate) fn dialog_dir() -> std::path::PathBuf {
     let home = std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))
         .map(std::path::PathBuf::from)
@@ -370,7 +370,13 @@ fn dialog_dir() -> std::path::PathBuf {
 
 /// A file name for a preset: characters Windows doesn't allow become `_`.
 fn file_name_for(preset: &str) -> String {
-    let stem: String = preset
+    safe_file_name(preset, "Preset", "promitrgb-preset.json")
+}
+
+/// `<name>.<extension>`, with characters Windows doesn't allow in `name` as `_`, and
+/// `fallback` for a blank name.
+pub(crate) fn safe_file_name(name: &str, fallback: &str, extension: &str) -> String {
+    let stem: String = name
         .chars()
         .map(|c| match c {
             '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
@@ -380,8 +386,8 @@ fn file_name_for(preset: &str) -> String {
         .collect();
     let stem = stem.trim().trim_end_matches('.');
     format!(
-        "{}.promitrgb-preset.json",
-        if stem.is_empty() { "Preset" } else { stem }
+        "{}.{extension}",
+        if stem.is_empty() { fallback } else { stem }
     )
 }
 

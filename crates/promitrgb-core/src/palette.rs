@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use orgb_proto::Color;
 use serde::{Deserialize, Serialize};
 
-use crate::device::DeviceKey;
+use crate::device::{DeviceKey, DeviceRef};
 use crate::settings::write_atomic;
 
 /// How many recent colours are kept.
@@ -49,8 +49,11 @@ impl Palette {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DeviceFile {
-    /// Which device this is (for people reading the file, and to detect stem collisions).
-    pub device: Option<DeviceKey>,
+    /// Which device this is, for people reading the file. Has no serial: the id (also in
+    /// the file name) stands for it. Rewritten on every load, so one that doesn't read
+    /// (an old form with the serial) is ignored and replaced.
+    #[serde(deserialize_with = "device_or_none")]
+    pub device: Option<DeviceRef>,
     pub palette: Palette,
     /// Groups, presets and the working state.
     #[serde(default)]
@@ -82,13 +85,19 @@ impl DeviceFile {
                 Self::default()
             }),
         };
-        f.device = Some(key.clone());
-        let repaired = f.lighting.repair_ids();
-        if !repaired.is_empty() {
-            log::warn!("{}: gave new ids to presets {repaired:?}", path.display());
-            if let Err(e) = f.save(config_dir, key) {
-                log::error!("couldn't write the repaired {}: {e}", path.display());
-            }
+        let mut repaired = false;
+        if f.device.as_ref() != Some(&key.to_ref()) {
+            f.device = Some(key.to_ref());
+            // Only worth writing for a file that exists.
+            repaired |= path.exists();
+        }
+        let presets = f.lighting.repair_ids();
+        if !presets.is_empty() {
+            log::warn!("{}: gave new ids to presets {presets:?}", path.display());
+            repaired = true;
+        }
+        if repaired && let Err(e) = f.save(config_dir, key) {
+            log::error!("couldn't write the repaired {}: {e}", path.display());
         }
         f
     }
@@ -100,4 +109,10 @@ impl DeviceFile {
         }
         write_atomic(&path, &serde_json::to_string_pretty(self).unwrap())
     }
+}
+
+/// Reads a device file's `device`, or `None` when it isn't a [`DeviceRef`].
+fn device_or_none<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<DeviceRef>, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(v).ok())
 }

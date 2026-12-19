@@ -15,7 +15,34 @@ pub struct DeviceKey {
     pub location: Option<String>,
 }
 
+/// A device as PromitRGB's own files name it: vendor and name to read, and `id`, a hash
+/// of its whole [`DeviceKey`], so identical models are told apart without the serial
+/// (or USB location) being written anywhere.
+#[derive(
+    schemars::JsonSchema, Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
+)]
+pub struct DeviceRef {
+    /// [`DeviceKey::id`]: also the end of the device's file name.
+    pub id: String,
+    pub vendor: String,
+    pub name: String,
+}
+
 impl DeviceKey {
+    /// A stable hash of the whole key: names this device without its serial.
+    pub fn id(&self) -> String {
+        format!("{:016x}", fnv1a(&format!("{self:?}")))
+    }
+
+    /// How PromitRGB's files refer to this device.
+    pub fn to_ref(&self) -> DeviceRef {
+        DeviceRef {
+            id: self.id(),
+            vendor: self.vendor.clone(),
+            name: self.name.clone(),
+        }
+    }
+
     pub fn from_controller(c: &Controller) -> Self {
         Self {
             vendor: c.vendor.clone(),
@@ -70,7 +97,7 @@ impl DeviceKey {
             .join("-");
         let readable: String = readable.chars().take(40).collect();
         let readable = readable.trim_end_matches('-');
-        format!("{readable}-{:016x}", fnv1a(&format!("{self:?}")))
+        format!("{readable}-{}", self.id())
     }
 }
 

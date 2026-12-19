@@ -108,12 +108,98 @@ impl PresetFile {
     }
 }
 
+/// What to do with an incoming preset this device already has (by id).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Duplicates {
+    /// Replace it with the incoming one.
+    Overwrite,
+    /// Keep it; the incoming one is added as a copy unless it's the same.
+    Preserve,
+}
+
+/// What importing one bundled preset did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Imported {
+    /// New to this device.
+    Added,
+    /// Replaced the device's preset with the same id.
+    Replaced,
+    /// The device already had it, unchanged.
+    Reused,
+    /// The device had a different version; this one was added alongside.
+    Copied,
+}
+
 impl DeviceLighting {
     /// Adds an imported preset and returns the name it got ("Name (2)" if taken).
     ///
     /// Its groups join the device's: one with the same name and keys as an existing
     /// group becomes that group; any other gets a new id (and a new name if taken).
     pub fn import_preset(&mut self, mut preset: Preset) -> String {
+        self.adopt_groups(&mut preset);
+        let name = free_name(&preset.name, |n| self.preset(n).is_some());
+        preset.name = name.clone();
+        // A copy of a preset, so a preset of its own: never the id it was exported with.
+        preset.id = crate::ids::new_id(&name);
+        self.presets.push(preset);
+        name
+    }
+
+    /// Adds a preset from a profile bundle. Unlike [`Self::import_preset`] it keeps its
+    /// id, so a profile in the bundle still finds it, unless this device already has a
+    /// preset with that id; then `duplicates` says what happens. Returns what was done,
+    /// with the id and name of the preset the profile should use.
+    pub fn import_bundled(
+        &mut self,
+        mut preset: Preset,
+        duplicates: Duplicates,
+    ) -> (Imported, String, String) {
+        self.adopt_groups(&mut preset);
+        let existing = self.presets.iter().position(|p| p.id == preset.id);
+        let Some(i) = existing.filter(|_| !preset.id.is_empty()) else {
+            preset.name = free_name(&preset.name, |n| self.preset(n).is_some());
+            if preset.id.is_empty() {
+                preset.id = crate::ids::new_id(&preset.name);
+            }
+            let out = (Imported::Added, preset.id.clone(), preset.name.clone());
+            self.presets.push(preset);
+            return out;
+        };
+        match duplicates {
+            Duplicates::Overwrite => {
+                let old = self.presets[i].name.clone();
+                preset.name = free_name(&preset.name, |n| n != old && self.preset(n).is_some());
+                if self.active.as_deref() == Some(old.as_str()) {
+                    self.active = Some(preset.name.clone());
+                }
+                let out = (Imported::Replaced, preset.id.clone(), preset.name.clone());
+                self.presets[i] = preset;
+                out
+            }
+            Duplicates::Preserve => {
+                let have = &self.presets[i];
+                if have.mode == preset.mode && self.lighting_for(have) == self.lighting_for(&preset)
+                {
+                    return (Imported::Reused, have.id.clone(), have.name.clone());
+                }
+                preset.name = free_name(&preset.name, |n| self.preset(n).is_some());
+                preset.id = crate::ids::new_id(&preset.name);
+                let out = (Imported::Copied, preset.id.clone(), preset.name.clone());
+                self.presets.push(preset);
+                out
+            }
+        }
+    }
+
+    /// Whether this device has a preset with the id `id`.
+    pub fn has_preset_id(&self, id: &str) -> bool {
+        !id.is_empty() && self.presets.iter().any(|p| p.id == id)
+    }
+
+    /// Points an incoming preset's groups at this device's: one with the same name and
+    /// keys as an existing group becomes that group; any other is added as a new group
+    /// (with a new name if taken).
+    fn adopt_groups(&mut self, preset: &mut Preset) {
         let mut next_id = self.max_group_id() + 1;
         for g in &mut preset.lighting.groups {
             if let Some(d) = self
@@ -133,12 +219,6 @@ impl DeviceLighting {
                 leds: g.leds.clone(),
             });
         }
-        let name = free_name(&preset.name, |n| self.preset(n).is_some());
-        preset.name = name.clone();
-        // A copy of a preset, so a preset of its own: never the id it was exported with.
-        preset.id = crate::ids::new_id(&name);
-        self.presets.push(preset);
-        name
     }
 
     /// The largest group id used anywhere for this device, so a new one can't clash
@@ -157,7 +237,7 @@ impl DeviceLighting {
 
 /// `name`, or `name (2)`, `name (3)`, ... whichever isn't taken. A blank name becomes
 /// "Imported".
-fn free_name(name: &str, taken: impl Fn(&str) -> bool) -> String {
+pub(crate) fn free_name(name: &str, taken: impl Fn(&str) -> bool) -> String {
     let name = match name.trim() {
         "" => "Imported",
         n => n,

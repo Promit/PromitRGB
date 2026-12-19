@@ -171,7 +171,8 @@ fn missing_or_shared_preset_ids_are_repaired_on_load() {
     std::fs::write(
         &path,
         format!(
-            r#"{{"lighting": {{"presets": [
+            r#"{{"device": {{"vendor": "Logitech", "name": "G815", "serial": "1234"}},
+                "lighting": {{"presets": [
                 {{"name": "A", "lighting": {lighting}}},
                 {{"id": "same", "name": "B", "lighting": {lighting}}},
                 {{"id": "same", "name": "C", "lighting": {lighting}}}
@@ -187,5 +188,10 @@ fn missing_or_shared_preset_ids_are_repaired_on_load() {
     assert_ne!(ids[0], ids[2]);
     // Written back: loading again changes nothing.
     assert_eq!(DeviceFile::load(&dir, &key), f);
+    // The device is named by its hash, never its serial; an old entry with the serial is
+    // replaced.
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains(&key.id()));
+    assert!(!text.contains("serial"));
     let _ = std::fs::remove_dir_all(&dir);
 }

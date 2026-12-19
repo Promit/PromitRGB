@@ -1,4 +1,4 @@
-use promitrgb_core::device::DeviceKey;
+use promitrgb_core::device::DeviceRef;
 use promitrgb_core::profiles::{NameError, Profile, ProfileEntry, Profiles, file_stem};
 
 fn temp_dir(name: &str) -> std::path::PathBuf {
@@ -7,12 +7,11 @@ fn temp_dir(name: &str) -> std::path::PathBuf {
     d
 }
 
-fn key(name: &str) -> DeviceKey {
-    DeviceKey {
+fn key(name: &str) -> DeviceRef {
+    DeviceRef {
+        id: format!("hash-{name}"),
         vendor: "Test".into(),
         name: name.into(),
-        serial: "1".into(),
-        location: None,
     }
 }
 
@@ -32,7 +31,7 @@ fn profile(name: &str, entries: &[(&str, &str)]) -> Profile {
 }
 
 fn preset_id<'a>(p: &'a Profile, device: &str) -> Option<&'a str> {
-    p.entry_for(&key(device)).map(|e| e.preset_id.as_str())
+    p.entry_for(&key(device).id).map(|e| e.preset_id.as_str())
 }
 
 fn names(ps: &Profiles) -> Vec<String> {
@@ -101,6 +100,11 @@ fn renaming_moves_the_file_and_keeps_the_id() {
     let mut ps = back;
     ps.rename(&p1.id, "night").unwrap();
     assert_eq!(names(&Profiles::load(&dir)), ["night", "Work"]);
+    assert!(dir.join("night.json").exists(), "same file");
+    // Renaming to its own name keeps the file too.
+    ps.rename(&p1.id, "night").unwrap();
+    assert!(dir.join("night.json").exists());
+    assert!(!dir.join("night-2.json").exists());
     ps.delete(&p1.id).unwrap();
     assert!(!dir.join("night.json").exists());
     let _ = std::fs::remove_dir_all(&dir);
@@ -116,17 +120,17 @@ fn renamed_presets_only_change_labels() {
     ps.add(b.clone()).unwrap();
     // Only the keyboard's "Red" is renamed; the mouse's "Red" is another preset.
     let changed = ps
-        .preset_renamed(&key("Keyboard"), "id-Keyboard-Red", "Crimson")
+        .preset_renamed(&key("Keyboard").id, "id-Keyboard-Red", "Crimson")
         .unwrap();
     assert_eq!(changed, std::slice::from_ref(&a.id));
     let back = Profiles::load(&dir);
     let a2 = back.get(&a.id).unwrap();
-    let kb = a2.entry_for(&key("Keyboard")).unwrap();
+    let kb = a2.entry_for(&key("Keyboard").id).unwrap();
     assert_eq!(
         (kb.preset_id.as_str(), kb.preset.as_str()),
         ("id-Keyboard-Red", "Crimson")
     );
-    assert_eq!(a2.entry_for(&key("Mouse")).unwrap().preset, "Red");
+    assert_eq!(a2.entry_for(&key("Mouse").id).unwrap().preset, "Red");
     assert_eq!(back.get(&b.id), Some(&b));
     let _ = std::fs::remove_dir_all(&dir);
 }

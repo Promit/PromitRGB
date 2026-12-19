@@ -12,6 +12,7 @@ use serde_json::Value;
 
 use crate::layout_file::LayoutFile;
 use crate::preset_file::PresetFile;
+use crate::profile_bundle::ProfileBundle;
 
 /// Each schema's file name in `docs/schemas/` and its contents.
 pub fn all() -> Vec<(&'static str, Value)> {
@@ -22,6 +23,14 @@ pub fn all() -> Vec<(&'static str, Value)> {
                 schemars::schema_for!(PresetFile).to_value(),
                 "preset.schema.json",
                 "PromitRGB preset file",
+            ),
+        ),
+        (
+            "profile-bundle.schema.json",
+            with_id(
+                schemars::schema_for!(ProfileBundle).to_value(),
+                "profile-bundle.schema.json",
+                "PromitRGB profile file",
             ),
         ),
         (
@@ -117,7 +126,10 @@ mod tests {
         );
         for b in blocks {
             let v: serde_json::Value = serde_json::from_str(b).expect("example isn't JSON");
-            if v.get("format").is_some() {
+            if v.get("format").and_then(|f| f.as_str()) == Some("promitrgb-profile-bundle") {
+                let f = crate::profile_bundle::ProfileBundle::parse(b);
+                assert!(f.is_ok(), "profile example: {:?}", f.err());
+            } else if v.get("format").is_some() {
                 let f = crate::preset_file::PresetFile::parse(b);
                 assert!(f.is_ok(), "preset example: {:?}", f.err());
             } else {

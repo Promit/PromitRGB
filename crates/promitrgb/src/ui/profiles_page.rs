@@ -5,10 +5,10 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use promitrgb_core::device::DeviceKey;
+use promitrgb_core::device::DeviceRef;
 use promitrgb_core::profiles::Profile;
 
 use super::page::page;
@@ -60,13 +60,24 @@ fn overview(app: &PromitApp, cx: &mut Context<PromitApp>) -> AnyElement {
                     .child("Enter to create"),
             )
     } else {
-        h_flex().child(
-            Button::new("new-profile")
-                .label("New profile from current lighting")
-                .primary()
-                .small()
-                .on_click(cx.listener(|app, _, window, cx| app.start_new_profile(window, cx))),
-        )
+        h_flex()
+            .gap_1()
+            .child(
+                Button::new("new-profile")
+                    .label("New profile from current lighting")
+                    .primary()
+                    .small()
+                    .on_click(cx.listener(|app, _, window, cx| app.start_new_profile(window, cx))),
+            )
+            .child(
+                Button::new("import-profile")
+                    .icon(IconName::ArrowDown)
+                    .label("Import…")
+                    .ghost()
+                    .small()
+                    .tooltip("Add a profile and its presets from a file")
+                    .on_click(cx.listener(|app, _, window, cx| app.import_profile(window, cx))),
+            )
     };
     page()
         .child(
@@ -117,7 +128,7 @@ fn profile_page(app: &PromitApp, profile: &Profile, cx: &mut Context<PromitApp>)
             .child(profile.name.clone())
             .into_any_element()
     };
-    let name = profile.name.clone();
+    let id = profile.id.clone();
     let actions = h_flex()
         .gap_1()
         .items_center()
@@ -126,9 +137,9 @@ fn profile_page(app: &PromitApp, profile: &Profile, cx: &mut Context<PromitApp>)
                 .label("Apply")
                 .primary()
                 .small()
-                .on_click(cx.listener(move |app, _, window, cx| {
-                    app.apply_profile(&name, Some(window), cx)
-                })),
+                .on_click(
+                    cx.listener(move |app, _, window, cx| app.apply_profile(&id, Some(window), cx)),
+                ),
         )
         .child(
             Button::new("rename-profile")
@@ -143,6 +154,15 @@ fn profile_page(app: &PromitApp, profile: &Profile, cx: &mut Context<PromitApp>)
                 .ghost()
                 .small()
                 .on_click(cx.listener(|app, _, window, cx| app.confirm_delete_profile(window, cx))),
+        )
+        .child(
+            Button::new("export-profile")
+                .icon(IconName::ArrowUp)
+                .label("Export…")
+                .ghost()
+                .small()
+                .tooltip("Save this profile and its presets to a file, to share or keep")
+                .on_click(cx.listener(|app, _, window, cx| app.export_profile(window, cx))),
         );
 
     let mut rows = v_flex().gap_1();
@@ -191,11 +211,11 @@ fn profile_page(app: &PromitApp, profile: &Profile, cx: &mut Context<PromitApp>)
 fn device_row(
     app: &PromitApp,
     profile: &Profile,
-    key: &DeviceKey,
+    key: &DeviceRef,
     cx: &mut Context<PromitApp>,
 ) -> impl IntoElement {
     let theme = cx.theme().clone();
-    let entry = profile.entry_for(key);
+    let entry = profile.entry_for(&key.id);
     let chosen = entry.map(|e| e.preset_id.clone());
     let presets = app.preset_choices(key);
     let state = entry.map(|e| app.entry_state(e));
@@ -208,48 +228,46 @@ fn device_row(
     };
     let label = entry.map_or_else(|| "Not included".to_string(), |e| app.entry_preset_name(e));
     let device_icon = app
-        .device_type_of(key)
+        .key_for(key)
+        .and_then(|k| app.device_type_of(&k))
         .map_or("icons/cpu.svg", super::side_panel::device_icon);
     let this = cx.entity().downgrade();
     let (k, current) = (key.clone(), chosen.clone());
-    let picker = Button::new(SharedString::from(format!(
-        "profile-preset-{}",
-        key.file_stem()
-    )))
-    .label(label)
-    .dropdown_caret(true)
-    .small()
-    .outline()
-    .when(chosen.is_none(), |b| b.ghost())
-    .dropdown_menu(move |mut menu, _, _| {
-        let (k2, this2) = (k.clone(), this.clone());
-        menu = menu.item(
-            PopupMenuItem::new("Not included")
-                .checked(current.is_none())
-                .on_click(move |_, _, cx| {
-                    this2
-                        .update(cx, |app, cx| app.set_profile_preset(&k2, None, cx))
-                        .ok();
-                }),
-        );
-        if !presets.is_empty() {
-            menu = menu.separator();
-        }
-        for (id, name) in &presets {
-            let checked = current.as_deref() == Some(id.as_str());
-            let (k2, this2, choice) = (k.clone(), this.clone(), (id.clone(), name.clone()));
-            menu = menu.item(PopupMenuItem::new(name.clone()).checked(checked).on_click(
-                move |_, _, cx| {
-                    this2
-                        .update(cx, |app, cx| {
-                            app.set_profile_preset(&k2, Some(choice.clone()), cx)
-                        })
-                        .ok();
-                },
-            ));
-        }
-        menu
-    });
+    let picker = Button::new(SharedString::from(format!("profile-preset-{}", key.id)))
+        .label(label)
+        .dropdown_caret(true)
+        .small()
+        .outline()
+        .when(chosen.is_none(), |b| b.ghost())
+        .dropdown_menu(move |mut menu, _, _| {
+            let (k2, this2) = (k.clone(), this.clone());
+            menu = menu.item(
+                PopupMenuItem::new("Not included")
+                    .checked(current.is_none())
+                    .on_click(move |_, _, cx| {
+                        this2
+                            .update(cx, |app, cx| app.set_profile_preset(&k2, None, cx))
+                            .ok();
+                    }),
+            );
+            if !presets.is_empty() {
+                menu = menu.separator();
+            }
+            for (id, name) in &presets {
+                let checked = current.as_deref() == Some(id.as_str());
+                let (k2, this2, choice) = (k.clone(), this.clone(), (id.clone(), name.clone()));
+                menu = menu.item(PopupMenuItem::new(name.clone()).checked(checked).on_click(
+                    move |_, _, cx| {
+                        this2
+                            .update(cx, |app, cx| {
+                                app.set_profile_preset(&k2, Some(choice.clone()), cx)
+                            })
+                            .ok();
+                    },
+                ));
+            }
+            menu
+        });
     h_flex()
         .gap_3()
         .items_center()

@@ -1,10 +1,11 @@
 # PromitRGB file formats
 
-PromitRGB keeps everything in JSON files. Two of them are meant to be shared and edited by hand; each has a JSON Schema in [`schemas/`](schemas/):
+PromitRGB keeps everything in JSON files. Three of them are meant to be shared or edited by hand; each has a JSON Schema in [`schemas/`](schemas/):
 
 | File | What it is | Schema |
 |---|---|---|
 | Preset file (`*.promitrgb-preset.json`) | One preset, exported to share or keep | [`preset.schema.json`](schemas/preset.schema.json) |
+| Profile file (`*.promitrgb-profile.json`) | A profile and its presets, exported to share or keep | [`profile-bundle.schema.json`](schemas/profile-bundle.schema.json) |
 | Layout file (`<config>/layouts/*.json`) | A hand-made drawing of a device | [`layout.schema.json`](schemas/layout.schema.json) |
 | Device file (`<config>/devices/*.json`) | PromitRGB's own record of one device | none: internal, may change |
 
@@ -105,6 +106,53 @@ Colours are worked out in three layers, later layers winning:
 
 The version goes up only when an older PromitRGB would misread a newer file. Adding a field that older versions can safely ignore doesn't change it.
 
+## Profile files
+
+Written by **Export…** on a profile's page; read by **Import…** on the Profiles page. A profile on its own only names presets by id, which mean nothing anywhere else, so a profile is always exported with its presets. The suggested name is `<profile name>.promitrgb-profile.json`.
+
+```json
+{
+  "format": "promitrgb-profile-bundle",
+  "version": 1,
+  "profile_id": "ac0356f1-bbea-579e-29bc-6c00ad6384cb",
+  "name": "Evening",
+  "entries": [
+    {
+      "device": {
+        "vendor": "Logitech",
+        "name": "Logitech G815 RGB Mechanical Gaming Keyboard",
+        "led_count": 117
+      },
+      "device_id": "9d82d94459089eab",
+      "preset": {
+        "id": "f41a0745-acd8-f44a-601c-d748b5b59dbd",
+        "name": "Night",
+        "mode": null,
+        "lighting": { "base": { "r": 20, "g": 0, "b": 60 } }
+      }
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `format` | Always `"promitrgb-profile-bundle"`. Anything else is refused. |
+| `version` | `1`. Files with a higher version are refused. |
+| `profile_id` | The profile's id, so importing the same profile again is recognised. |
+| `name` | The profile's name. |
+| `entries` | One per device: `device` and `preset` exactly as in a [preset file](#preset-files), and `device_id`, a hash that tells identical devices apart on the computer the file came from. No serial numbers are written. |
+
+Only connected devices are exported; any the profile names that aren't connected (or whose preset no longer exists) are left out, and PromitRGB says which.
+
+### What happens on import
+
+- **Devices:** each entry goes to the device it was exported from, if that's connected; otherwise to the only connected device with the same vendor and name. Entries for devices that aren't connected, or where several identical ones are and none is the original, are skipped, as are presets that don't fit (see [preset import](#what-happens-on-import)), and PromitRGB says which.
+- **Presets** keep their ids, so the profile finds them. Groups are joined as for a preset file; a name that's taken becomes `Name (2)`.
+- **Already here:** if a device already has a preset with the same id, or the profile itself is already here, PromitRGB asks:
+  - **Overwrite** replaces those presets, and the profile, with the file's.
+  - **Keep existing** leaves them as they are. A preset that's the same as the file's is used as is; one that differs gets the file's version added as a copy, and the profile is added as a new one pointing at those copies (unless it ends up the same as the one here).
+
 ## Layout files
 
 A layout file replaces the drawing PromitRGB generates for a device, for keyboards whose generated layout is wrong or to draw something that isn't a keyboard. Files live in `<config>/layouts/`; **Save as layout file** on the device page writes the generated layout there as a starting point, and **Reload layout files** picks up edits without restarting.
@@ -145,4 +193,4 @@ If a file can't be read, the device page says which file and why, and the genera
 
 ## Device files
 
-`<config>/devices/<device>-<hash>.json` holds one device's saved and recent colours, its groups, its presets and its working state (the lighting as last left, so nothing is lost without saving a preset). They're written by PromitRGB as you work and aren't meant to be edited: the format may change between versions without notice. The file name comes from the device's vendor, name and serial as OpenRGB reports them (plus its USB location when it has no serial), so copying the file to another computer's `devices/` folder moves everything for that device. To share a single preset, use **Export…** instead.
+`<config>/devices/<device>-<hash>.json` holds one device's saved and recent colours, its groups, its presets and its working state (the lighting as last left, so nothing is lost without saving a preset). They're written by PromitRGB as you work and aren't meant to be edited: the format may change between versions without notice. The file name comes from the device's vendor and name plus a hash of those and its serial (or its USB location when it has no serial); the file itself names the device by vendor, name and that hash, never the serial. Copying the file to another computer's `devices/` folder moves everything for that device. To share a single preset, use **Export…** instead.

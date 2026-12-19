@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::device::DeviceKey;
+use crate::device::DeviceRef;
 use crate::settings::write_atomic;
 
 /// Written into every profile file, so other files in the folder are ignored.
@@ -25,7 +25,8 @@ const VERSION: u32 = 1;
 /// One device in a profile: which of its presets the profile applies.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProfileEntry {
-    pub device: DeviceKey,
+    /// The device, by the hash of its identity (no serial).
+    pub device: DeviceRef,
     /// The device's preset, by id.
     pub preset_id: String,
     /// The preset's name when last seen, for people reading the file. Never used to
@@ -55,14 +56,14 @@ impl Profile {
         }
     }
 
-    /// This profile's entry for `device`, if it includes it.
-    pub fn entry_for(&self, device: &DeviceKey) -> Option<&ProfileEntry> {
-        self.entries.iter().find(|e| &e.device == device)
+    /// This profile's entry for the device with the id `device`, if it includes it.
+    pub fn entry_for(&self, device: &str) -> Option<&ProfileEntry> {
+        self.entries.iter().find(|e| e.device.id == device)
     }
 
     /// Includes `device` with the preset `(id, name)`, or leaves it out with `None`.
-    pub fn set_preset(&mut self, device: &DeviceKey, preset: Option<(String, String)>) {
-        let at = self.entries.iter().position(|e| &e.device == device);
+    pub fn set_preset(&mut self, device: &DeviceRef, preset: Option<(String, String)>) {
+        let at = self.entries.iter().position(|e| e.device.id == device.id);
         match (at, preset) {
             (Some(i), Some((id, name))) => {
                 self.entries[i].preset_id = id;
@@ -178,6 +179,25 @@ impl Profiles {
         self.items.is_empty()
     }
 
+    /// `name`, or "name (2)" and so on, whichever is free (for the profile with the id
+    /// `current`, if any).
+    pub fn free_name(&self, name: &str, current: Option<&str>) -> String {
+        let name = match name.trim() {
+            "" => "Imported",
+            n => n,
+        };
+        (1..)
+            .map(|n| {
+                if n == 1 {
+                    name.to_string()
+                } else {
+                    format!("{name} ({n})")
+                }
+            })
+            .find(|n| self.check_name(n, current).is_ok())
+            .unwrap()
+    }
+
     /// "Profile 3", or the next free number.
     pub fn next_name(&self) -> String {
         (1..)
@@ -203,7 +223,7 @@ impl Profiles {
 
     /// Adds a profile (its name must be free) and writes its file.
     pub fn add(&mut self, profile: Profile) -> std::io::Result<()> {
-        let path = self.free_path(&profile.name);
+        let path = self.free_path(&profile.name, None);
         write(&path, &profile)?;
         self.items.push((path, profile));
         self.sort();
@@ -230,9 +250,10 @@ impl Profiles {
         let old_path = self.items[i].0.clone();
         let mut profile = self.items[i].1.clone();
         let from = std::mem::replace(&mut profile.name, to.to_string());
-        // A free file for the new name; the old file counts as free (only case changed).
+        // A free file for the new name; its own file counts as free, so a name that
+        // keeps the same file name (or only changes case) keeps the file.
         self.items.remove(i);
-        let path = self.free_path(to);
+        let path = self.free_path(to, Some(&old_path));
         let result = write(&path, &profile);
         if let Err(e) = result {
             profile.name = from;
@@ -263,7 +284,7 @@ impl Profiles {
     /// label (they find it by id either way). Returns the profiles changed.
     pub fn preset_renamed(
         &mut self,
-        device: &DeviceKey,
+        device: &str,
         preset_id: &str,
         to: &str,
     ) -> std::io::Result<Vec<String>> {
@@ -271,7 +292,7 @@ impl Profiles {
         for (path, p) in &mut self.items {
             let mut touched = false;
             for e in &mut p.entries {
-                if &e.device == device && e.preset_id == preset_id && e.preset != to {
+                if e.device.id == device && e.preset_id == preset_id && e.preset != to {
                     e.preset = to.to_string();
                     touched = true;
                 }
@@ -284,8 +305,9 @@ impl Profiles {
         Ok(changed)
     }
 
-    /// A file path in the folder for a profile called `name`, not used by another.
-    fn free_path(&self, name: &str) -> PathBuf {
+    /// A file path in the folder for a profile called `name`, not used by another
+    /// (`own` is the profile's current file, which it may keep).
+    fn free_path(&self, name: &str, own: Option<&Path>) -> PathBuf {
         let stem = file_stem(name);
         (1..)
             .map(|n| {
@@ -296,7 +318,9 @@ impl Profiles {
                 };
                 self.dir.join(format!("{s}.json"))
             })
-            .find(|p| self.items.iter().all(|(q, _)| q != p) && !p.exists())
+            .find(|p| {
+                self.items.iter().all(|(q, _)| q != p) && (Some(p.as_path()) == own || !p.exists())
+            })
             .unwrap()
     }
 }

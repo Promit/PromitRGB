@@ -4,7 +4,7 @@
 
 use gpui_kit::*;
 use orgb_proto::DeviceType;
-use promitrgb_core::device::{DeviceKey, category_rank};
+use promitrgb_core::device::{DeviceKey, DeviceRef, category_rank};
 use promitrgb_core::presets::Preset;
 use promitrgb_core::profiles::{Profile, ProfileEntry, Profiles};
 use promitrgb_core::settings::config_dir;
@@ -68,41 +68,41 @@ impl PromitApp {
         cx.notify();
     }
 
-    /// Loads the files (and so the presets) of every device the Profiles page shows:
-    /// the connected ones and the ones profiles name.
+    /// Loads the files (and so the presets) of every device the Profiles page can
+    /// use: the connected and paused ones.
     pub fn load_profile_device_files(&mut self) {
-        let keys: Vec<DeviceKey> = self
-            .store
-            .devices()
-            .iter()
-            .map(|d| d.key.clone())
-            .chain(
-                self.profiles
-                    .iter()
-                    .flat_map(|p| p.entries.iter().map(|e| e.device.clone())),
-            )
-            .collect();
-        for k in keys {
+        for k in self.sidebar_order() {
             self.device_file(&k);
         }
     }
 
-    /// The devices a profile's page lists: connected ones in the sidebar's order, then
-    /// the ones it names that aren't connected.
-    pub fn profile_devices(&self, profile: &Profile) -> Vec<DeviceKey> {
-        let mut out: Vec<DeviceKey> = self.sidebar_order();
+    /// The connected or paused device a profile entry's device is.
+    pub fn key_for(&self, device: &DeviceRef) -> Option<DeviceKey> {
+        self.store
+            .devices()
+            .iter()
+            .map(|d| &d.key)
+            .chain(self.released_devices().map(|p| &p.key))
+            .find(|k| k.id() == device.id)
+            .cloned()
+    }
+
+    /// The devices a profile's page lists: connected and paused ones in the sidebar's
+    /// order, then the ones it names that aren't here.
+    pub fn profile_devices(&self, profile: &Profile) -> Vec<DeviceRef> {
+        let mut out: Vec<DeviceRef> = self.sidebar_order().iter().map(|k| k.to_ref()).collect();
         for e in &profile.entries {
-            if !out.contains(&e.device) {
+            if !out.iter().any(|d| d.id == e.device.id) {
                 out.push(e.device.clone());
             }
         }
         out
     }
 
-    /// A device's presets as `(id, name)`, from its file.
-    pub fn preset_choices(&self, key: &DeviceKey) -> Vec<(String, String)> {
-        self.files
-            .get(key)
+    /// A device's presets as `(id, name)`, from its file (none when it isn't here).
+    pub fn preset_choices(&self, device: &DeviceRef) -> Vec<(String, String)> {
+        self.key_for(device)
+            .and_then(|k| self.files.get(&k))
             .map(|f| {
                 f.lighting
                     .presets
@@ -116,20 +116,23 @@ impl PromitApp {
     /// The name of the preset an entry points at: as the device has it now, or as the
     /// profile last saw it when the device's file doesn't have it.
     pub fn entry_preset_name(&self, entry: &ProfileEntry) -> String {
-        self.files
-            .get(&entry.device)
+        self.key_for(&entry.device)
+            .and_then(|k| self.files.get(&k))
             .and_then(|f| f.lighting.preset_by_id(&entry.preset_id))
             .map_or_else(|| entry.preset.clone(), |p| p.name.clone())
     }
 
     pub fn entry_state(&self, entry: &ProfileEntry) -> EntryState {
-        if self.is_paused(&entry.device) {
+        let Some(key) = self.key_for(&entry.device) else {
+            return EntryState::NotConnected;
+        };
+        if self.is_paused(&key) {
             EntryState::Paused
-        } else if self.store.by_key(&entry.device).is_none() {
+        } else if self.store.by_key(&key).is_none() {
             EntryState::NotConnected
         } else if self
             .files
-            .get(&entry.device)
+            .get(&key)
             .and_then(|f| f.lighting.preset_by_id(&entry.preset_id))
             .is_none()
         {
@@ -149,7 +152,7 @@ impl PromitApp {
                 EntryState::NotConnected | EntryState::Paused => continue,
                 EntryState::PresetMissing => return false,
             }
-            let Some(f) = self.files.get(&e.device) else {
+            let Some(f) = self.key_for(&e.device).and_then(|k| self.files.get(&k)) else {
                 return false;
             };
             let active = f
@@ -181,7 +184,10 @@ impl PromitApp {
             if self.entry_state(e) != EntryState::Ready {
                 continue;
             }
-            let f = self.device_file(&e.device);
+            let Some(key) = self.key_for(&e.device) else {
+                continue;
+            };
+            let f = self.device_file(&key);
             let Some(p) = f.lighting.preset_by_id(&e.preset_id).cloned() else {
                 continue;
             };
@@ -190,10 +196,10 @@ impl PromitApp {
                 lighting: f.lighting.lighting_for(&p),
                 ..p
             };
-            self.apply_state(&e.device, &state, true);
-            self.note_working_state_for(&e.device);
+            self.apply_state(&key, &state, true);
+            self.note_working_state_for(&key);
             applied += 1;
-            shown_changed |= self.selected.as_ref() == Some(&e.device);
+            shown_changed |= self.selected.as_ref() == Some(&key);
         }
         log::info!("applied profile {}: {applied} device(s)", profile.name);
         if shown_changed {
@@ -259,7 +265,7 @@ impl PromitApp {
             };
             self.note_working_state_for(&key);
             entries.push(ProfileEntry {
-                device: key,
+                device: key.to_ref(),
                 preset_id,
                 preset,
             });
@@ -285,7 +291,7 @@ impl PromitApp {
     /// out.
     pub fn set_profile_preset(
         &mut self,
-        device: &DeviceKey,
+        device: &DeviceRef,
         preset: Option<(String, String)>,
         cx: &mut Context<Self>,
     ) {
@@ -383,7 +389,7 @@ impl PromitApp {
         else {
             return;
         };
-        if let Err(e) = self.profiles.preset_renamed(device, &id, to) {
+        if let Err(e) = self.profiles.preset_renamed(&device.id(), &id, to) {
             log::warn!("couldn't update profile labels for the renamed preset: {e}");
         }
     }
