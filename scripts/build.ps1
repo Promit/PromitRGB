@@ -5,8 +5,10 @@
 
 .DESCRIPTION
   1. Fetches the OpenRGB submodule if it's missing.
-  2. Windows: builds OpenRGB (qmake + jom or nmake, Qt 6 + MSVC), deploys its Qt DLLs,
-     and copies it to target\<profile>\openrgb\, where PromitRGB looks first.
+  2. Windows: builds openrgb-server, our OpenRGB fork without its user interface
+     (qmake + jom or nmake, MSVC; Qt only to run qmake), and copies it to
+     target\<profile>\openrgb\, where PromitRGB looks first. -OpenRGBGui also builds
+     the full OpenRGB, with its window, into the fork's release\ folder.
   3. Builds PromitRGB with cargo.
   4. -Check: rustfmt, clippy, tests, and cargo-deny (if installed), as CI does.
   5. -Package: dist\PromitRGB-<version>-<platform>\ and a zip of it, with PromitRGB,
@@ -29,6 +31,8 @@ param(
   [string]$CargoProfile = "release",
   # Skip building OpenRGB (it's still copied if already built).
   [switch]$SkipOpenRGB,
+  # Also build the full OpenRGB, with its user interface (for looking at hardware).
+  [switch]$OpenRGBGui,
   # Run formatting, lint, test and licence checks.
   [switch]$Check,
   # Make dist\ and a zip.
@@ -111,7 +115,8 @@ function Find-Jom([string]$qt) {
   return $null
 }
 
-$OpenRgbOut = Join-Path $OpenRgbSrc "release"
+$OpenRgbOut = Join-Path $OpenRgbSrc "release-server"
+$ServerExe = "openrgb-server.exe"
 
 if ($OnWindows -and -not $SkipOpenRGB) {
   Step "Building OpenRGB"
@@ -124,6 +129,11 @@ if ($OnWindows -and -not $SkipOpenRGB) {
   Write-Host "make: $make"
   $deploy = "windeployqt --no-quick-import --no-translations --no-system-d3d-compiler " +
     "--no-compiler-runtime --no-opengl-sw --no-network .\release\"
+  # The server and the full program each get their own makefile and output folder.
+  $server = "qmake OpenRGB.pro CONFIG-=debug_and_release CONFIG+=release CONFIG+=server " +
+    "-o Makefile.server && $make -f Makefile.server"
+  $gui = "qmake OpenRGB.pro CONFIG-=debug_and_release CONFIG+=release && $make && $deploy"
+  $builds = if ($OpenRGBGui) { "$server && $gui" } else { $server }
   # vcvarsall sets up the environment for one cmd session, so the whole build runs in it.
   # It starts from a short PATH (Windows, vswhere for vcvarsall itself, and git for
   # OpenRGB's version string): a long
@@ -132,7 +142,7 @@ if ($OnWindows -and -not $SkipOpenRGB) {
   $basePath = "$env:SystemRoot\system32;$env:SystemRoot;$env:SystemRoot\System32\Wbem;" +
     "$env:SystemRoot\System32\WindowsPowerShell\v1.0;$(Split-Path $vswhere);$git"
   $cmd = "set `"PATH=$basePath`" && call `"$vcvars`" x64 >nul && set `"PATH=$qt\bin;!PATH!`" && " +
-    "qmake OpenRGB.pro CONFIG-=debug_and_release CONFIG+=release && $make && $deploy"
+    $builds
   Push-Location $OpenRgbSrc
   # /v:on: !PATH! is read when that command runs, after vcvarsall; %PATH% would be read
   # when cmd parses the line, before it.
@@ -140,8 +150,8 @@ if ($OnWindows -and -not $SkipOpenRGB) {
 }
 
 if ($OnWindows) {
-  if (Test-Path (Join-Path $OpenRgbOut "OpenRGB.exe")) {
-    Step "Copying OpenRGB to $Target\openrgb"
+  if (Test-Path (Join-Path $OpenRgbOut $ServerExe)) {
+    Step "Copying openrgb-server to $Target\openrgb"
     $dest = Join-Path $Target "openrgb"
     New-Item -ItemType Directory -Force $dest | Out-Null
     # /MIR keeps the copy identical to the build; robocopy's exit codes below 8 are success.
@@ -149,7 +159,7 @@ if ($OnWindows) {
     if ($LASTEXITCODE -ge 8) { throw "copying OpenRGB failed (robocopy exit $LASTEXITCODE)" }
     $global:LASTEXITCODE = 0
   } elseif (-not $SkipOpenRGB) {
-    throw "OpenRGB.exe wasn't built"
+    throw "$ServerExe wasn't built"
   } else {
     Write-Warning "OpenRGB isn't built; PromitRGB will look for an installed one"
   }
@@ -216,7 +226,7 @@ if ($Package) {
 
   if ($OnWindows) {
     $orgb = Join-Path $Target "openrgb"
-    if (-not (Test-Path (Join-Path $orgb "OpenRGB.exe"))) { throw "OpenRGB isn't built; can't package it" }
+    if (-not (Test-Path (Join-Path $orgb $ServerExe))) { throw "openrgb-server isn't built; can't package it" }
     Copy-Item -Recurse $orgb (Join-Path $out "openrgb")
     Copy-Item (Join-Path $OpenRgbSrc "LICENSE") (Join-Path $out "openrgb\LICENSE")
     # GPL: say exactly where this OpenRGB's source is.
@@ -231,8 +241,9 @@ if ($Package) {
       "This copy was built from:",
       "  $url/tree/$sha",
       "",
-      "That is a fork of https://gitlab.com/CalcProgrammer1/OpenRGB with fixes for the",
-      "Logitech G815. The source for this exact build is at the address above."
+      "That is a fork of https://gitlab.com/CalcProgrammer1/OpenRGB, built as openrgb-server:",
+      "OpenRGB without its user interface. The source for this exact build is at the",
+      "address above."
     ) | Set-Content (Join-Path $out "openrgb\SOURCE.txt") -Encoding UTF8
   }
 

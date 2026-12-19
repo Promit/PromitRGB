@@ -279,7 +279,7 @@ impl WindowParts {
             InputState::new(window, cx)
                 .placeholder(match &found {
                     Some(p) => format!("Found: {}", p.display()),
-                    None => "Path to OpenRGB.exe".to_string(),
+                    None => "Path to openrgb-server.exe or OpenRGB.exe".to_string(),
                 })
                 .default_value(
                     settings

@@ -69,9 +69,17 @@ pub fn is_listening(addr: SocketAddr) -> bool {
     orgb_client::probe(addr, Duration::from_millis(300))
 }
 
+/// Our fork's build of OpenRGB without its user interface.
+const SERVER_EXE: &str = if cfg!(windows) {
+    "openrgb-server.exe"
+} else {
+    "openrgb-server"
+};
+
 /// Where OpenRGB is usually installed, most likely first. The copy bundled with
 /// PromitRGB (an `openrgb` folder next to its executable, as the build script and the
-/// release zip lay it out) comes before any installed one.
+/// release zip lay it out) comes before any installed one, and in each place
+/// `openrgb-server` (our fork, without a user interface) before a full OpenRGB.
 pub fn candidate_paths() -> Vec<PathBuf> {
     let mut out = Vec::new();
     let env = |k: &str| std::env::var_os(k).map(PathBuf::from);
@@ -84,6 +92,7 @@ pub fn candidate_paths() -> Vec<PathBuf> {
         .ok()
         .and_then(|e| e.parent().map(PathBuf::from))
     {
+        out.push(dir.join("openrgb").join(SERVER_EXE));
         out.push(dir.join("openrgb").join(exe_name));
     }
     if cfg!(windows) {
@@ -107,9 +116,11 @@ pub fn candidate_paths() -> Vec<PathBuf> {
         out.push(PathBuf::from("/usr/bin/openrgb"));
         out.push(PathBuf::from("/usr/local/bin/openrgb"));
     }
-    // Then anything named OpenRGB on PATH.
+    // Then anything of either name on PATH.
     if let Some(path) = std::env::var_os("PATH") {
-        out.extend(std::env::split_paths(&path).map(|d| d.join(exe_name)));
+        let dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
+        out.extend(dirs.iter().map(|d| d.join(SERVER_EXE)));
+        out.extend(dirs.iter().map(|d| d.join(exe_name)));
     }
     out
 }
