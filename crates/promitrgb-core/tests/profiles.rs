@@ -55,13 +55,8 @@ fn each_profile_is_its_own_file_and_loads_back() {
         .collect();
     files.sort();
     assert_eq!(files, ["gaming.json", "night-movie.json"]);
-    // Something else in the folder is ignored, and so is a profile without an id.
+    // Something else in the folder is ignored.
     std::fs::write(dir.join("notes.json"), "{\"hello\": 1}").unwrap();
-    std::fs::write(
-        dir.join("old.json"),
-        r#"{"format": "promitrgb-profile", "version": 1, "name": "Old", "entries": []}"#,
-    )
-    .unwrap();
     let back = Profiles::load(&dir);
     assert_eq!(names(&back), ["Gaming", "Night / Movie"]);
     assert_eq!(back.get(&gaming.id), Some(&gaming));
@@ -153,4 +148,29 @@ fn file_stems_are_plain() {
     assert_eq!(file_stem("  Gaming!! "), "gaming");
     assert_eq!(file_stem("***"), "profile");
     assert_eq!(file_stem("Café 2"), "café-2");
+}
+
+#[test]
+fn missing_or_shared_profile_ids_are_repaired_on_load() {
+    let dir = temp_dir("repair");
+    let mut ps = Profiles::load(&dir);
+    let gaming = profile("Gaming", &[]);
+    ps.add(gaming.clone()).unwrap();
+    // A copy of gaming.json (same id), and a profile with no id.
+    std::fs::copy(dir.join("gaming.json"), dir.join("gaming-copy.json")).unwrap();
+    std::fs::write(
+        dir.join("old.json"),
+        r#"{"format": "promitrgb-profile", "version": 1, "name": "Old", "entries": []}"#,
+    )
+    .unwrap();
+    let back = Profiles::load(&dir);
+    let list = back.list();
+    assert_eq!(list.len(), 3);
+    let ids: std::collections::BTreeSet<&str> = list.iter().map(|(i, _)| i.as_str()).collect();
+    assert_eq!(ids.len(), 3, "every profile has its own id");
+    assert!(!ids.contains(""));
+    // The first file (by name) keeps the id; the repairs are written back.
+    assert_eq!(back.get(&gaming.id).unwrap().name, "Gaming");
+    assert_eq!(Profiles::load(&dir), back);
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -177,7 +177,8 @@
       "description": "A named snapshot of a device's lighting.",
       "properties": {
         "id": {
-          "description": "What profiles refer to it by, so they survive renames ([`crate::ids`]). Given\nwhen the preset is saved; empty on a working state, like its name.",
+          "default": "",
+          "description": "What profiles refer to it by, so they survive renames ([`crate::ids`]). Given\nwhen the preset is saved; empty on a working state, like its name. A file\nmissing one (or with two presets sharing one) is repaired on load:\n[`DeviceLighting::repair_ids`].",
           "type": "string"
         },
         "lighting": {
@@ -201,7 +202,6 @@
         }
       },
       "required": [
-        "id",
         "name",
         "lighting"
       ],

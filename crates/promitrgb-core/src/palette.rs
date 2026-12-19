@@ -64,9 +64,9 @@ impl DeviceFile {
             .join(format!("{}.json", key.file_stem()))
     }
 
-    /// Loads a device's file, or an empty one if it doesn't exist or can't be read.
-    /// Reads the device's file. A file that can't be read is moved aside (to
-    /// `<name>.unreadable`), so starting afresh never writes over it.
+    /// Loads a device's file, or an empty one if it doesn't exist. A file that can't be
+    /// read is moved aside (to `<name>.unreadable`), so starting afresh never writes
+    /// over it. Presets missing an id, or sharing one, get new ids, written back.
     pub fn load(config_dir: &Path, key: &DeviceKey) -> Self {
         let path = Self::path(config_dir, key);
         let mut f: Self = match std::fs::read_to_string(&path) {
@@ -83,6 +83,13 @@ impl DeviceFile {
             }),
         };
         f.device = Some(key.clone());
+        let repaired = f.lighting.repair_ids();
+        if !repaired.is_empty() {
+            log::warn!("{}: gave new ids to presets {repaired:?}", path.display());
+            if let Err(e) = f.save(config_dir, key) {
+                log::error!("couldn't write the repaired {}: {e}", path.display());
+            }
+        }
         f
     }
 

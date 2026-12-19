@@ -120,10 +120,9 @@ fn device_files_round_trip() {
     f.lighting.save_preset("One", preset(l));
     f.save(&dir, &key).unwrap();
     assert_eq!(DeviceFile::load(&dir, &key), f);
-    // A file that can't be read (here, a preset without an id) is moved aside, not
-    // written over.
+    // A file that can't be read is moved aside, not written over.
     let path = DeviceFile::path(&dir, &key);
-    std::fs::write(&path, r#"{"lighting": {"presets": [{"name": "Old"}]}}"#).unwrap();
+    std::fs::write(&path, r#"{"lighting": {"presets": "not a list"}}"#).unwrap();
     assert!(DeviceFile::load(&dir, &key).lighting.presets.is_empty());
     assert!(!path.exists());
     assert!(path.with_extension("unreadable").exists());
@@ -162,7 +161,31 @@ fn presets_get_ids_that_survive_saves_and_renames() {
 }
 
 #[test]
-fn a_preset_without_an_id_is_an_error() {
-    let json = r#"{"presets": [{"name": "Old", "lighting": {"base": [255, 0, 0]}}]}"#;
-    assert!(serde_json::from_str::<DeviceLighting>(json).is_err());
+fn missing_or_shared_preset_ids_are_repaired_on_load() {
+    let dir = std::env::temp_dir().join(format!("promitrgb-ids-{}", std::process::id()));
+    let c = MockBackend::parse_devices(FIXTURE).unwrap().remove(0).1;
+    let key = promitrgb_core::device::DeviceKey::from_controller(&c);
+    let path = DeviceFile::path(&dir, &key);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let lighting = r#"{"base": [255, 0, 0]}"#;
+    std::fs::write(
+        &path,
+        format!(
+            r#"{{"lighting": {{"presets": [
+                {{"name": "A", "lighting": {lighting}}},
+                {{"id": "same", "name": "B", "lighting": {lighting}}},
+                {{"id": "same", "name": "C", "lighting": {lighting}}}
+            ]}}}}"#
+        ),
+    )
+    .unwrap();
+    let f = DeviceFile::load(&dir, &key);
+    let ids: Vec<&str> = f.lighting.presets.iter().map(|p| p.id.as_str()).collect();
+    assert!(!ids[0].is_empty());
+    assert_eq!(ids[1], "same", "the first of two keeps its id");
+    assert_ne!(ids[2], "same");
+    assert_ne!(ids[0], ids[2]);
+    // Written back: loading again changes nothing.
+    assert_eq!(DeviceFile::load(&dir, &key), f);
+    let _ = std::fs::remove_dir_all(&dir);
 }

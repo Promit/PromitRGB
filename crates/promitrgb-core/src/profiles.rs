@@ -36,7 +36,10 @@ pub struct ProfileEntry {
 /// A named set of device presets.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Profile {
-    /// What the tray and other settings refer to it by, so they survive renames.
+    /// What the tray and other settings refer to it by, so they survive renames. A
+    /// file missing one (or sharing one with another profile, say a copied file) gets a
+    /// new one on load.
+    #[serde(default)]
     pub id: String,
     pub name: String,
     pub entries: Vec<ProfileEntry>,
@@ -109,7 +112,8 @@ impl Profiles {
     }
 
     /// Reads every profile file in `dir`. Files that aren't profiles, or are from a
-    /// newer PromitRGB, are skipped.
+    /// newer PromitRGB, are skipped. A profile missing an id, or sharing one, gets a new
+    /// id, written back.
     pub fn load(dir: &Path) -> Self {
         let mut items = Vec::new();
         if let Ok(entries) = std::fs::read_dir(dir) {
@@ -125,6 +129,19 @@ impl Profiles {
                         items.push((path, f.profile));
                     }
                     _ => log::warn!("{} isn't a profile PromitRGB can read", path.display()),
+                }
+            }
+        }
+        // Files in name order, so which of two sharing an id keeps it doesn't vary.
+        items.sort_by(|a, b| a.0.cmp(&b.0));
+        let mut seen = std::collections::BTreeSet::new();
+        for (path, p) in &mut items {
+            if p.id.is_empty() || !seen.insert(p.id.clone()) {
+                p.id = crate::ids::new_id(&p.name);
+                seen.insert(p.id.clone());
+                log::warn!("{}: gave the profile a new id", path.display());
+                if let Err(e) = write(path, p) {
+                    log::error!("couldn't write the repaired {}: {e}", path.display());
                 }
             }
         }

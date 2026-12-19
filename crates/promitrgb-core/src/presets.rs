@@ -74,7 +74,10 @@ impl ModeSnapshot {
 #[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Preset {
     /// What profiles refer to it by, so they survive renames ([`crate::ids`]). Given
-    /// when the preset is saved; empty on a working state, like its name.
+    /// when the preset is saved; empty on a working state, like its name. A file
+    /// missing one (or with two presets sharing one) is repaired on load:
+    /// [`DeviceLighting::repair_ids`].
+    #[serde(default)]
     pub id: String,
     /// Shown in the preset row. Made unique on import ("Name (2)").
     pub name: String,
@@ -99,6 +102,21 @@ pub struct DeviceLighting {
 }
 
 impl DeviceLighting {
+    /// Gives a new id to each preset without one, or with one an earlier preset already
+    /// has (a damaged or hand-edited file). Returns the presets repaired.
+    pub fn repair_ids(&mut self) -> Vec<String> {
+        let mut seen = BTreeSet::new();
+        let mut repaired = Vec::new();
+        for p in &mut self.presets {
+            if p.id.is_empty() || !seen.insert(p.id.clone()) {
+                p.id = crate::ids::new_id(&p.name);
+                seen.insert(p.id.clone());
+                repaired.push(p.name.clone());
+            }
+        }
+        repaired
+    }
+
     pub fn preset(&self, name: &str) -> Option<&Preset> {
         self.presets.iter().find(|p| p.name == name)
     }
