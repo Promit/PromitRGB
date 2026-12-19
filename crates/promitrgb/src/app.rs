@@ -126,6 +126,9 @@ pub struct PromitApp {
     pub save_soon: async_channel::Sender<()>,
     /// Device ids (this connection) whose saved lighting has been re-applied.
     pub reapplied: HashSet<u32>,
+    /// Until when, after the computer woke, every device list re-applies saved lighting
+    /// to all devices: devices that re-connect late come back through such a list.
+    pub after_wake: Option<Instant>,
     /// The preset being renamed, and the field for its new name.
     pub renaming: Option<crate::presets::Renaming>,
     pub rename_input: Entity<InputState>,
@@ -387,6 +390,7 @@ impl PromitApp {
             unsaved_files: HashSet::new(),
             save_soon,
             reapplied: HashSet::new(),
+            after_wake: None,
             renaming: None,
             rename_input,
             _rename: rename_sub,
@@ -490,12 +494,11 @@ impl PromitApp {
     }
 
     /// Runs the device-settings refresh while the window has focus, and not otherwise.
+    /// A focused window that closes reports no loss of focus (it's gone first), so the
+    /// refresh also ends when its window does.
     fn sync_settings_refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !window.is_window_active() {
             self.settings_refresh = None;
-            return;
-        }
-        if self.settings_refresh.is_some() {
             return;
         }
         self.settings_refresh = Some(cx.spawn_in(window, async move |this, cx| {
@@ -503,10 +506,14 @@ impl PromitApp {
                 cx.background_executor()
                     .timer(DEVICE_SETTINGS_INTERVAL)
                     .await;
-                if this
-                    .update(cx, |app, _| app.refresh_device_settings())
-                    .is_err()
-                {
+                let go_on = this.update_in(cx, |app, window, _| {
+                    let active = window.is_window_active();
+                    if active {
+                        app.refresh_device_settings();
+                    }
+                    active
+                });
+                if !matches!(go_on, Ok(true)) {
                     break;
                 }
             }
@@ -541,6 +548,11 @@ impl PromitApp {
             if self.on_pause_event(&ev) {
                 changed = true;
                 continue;
+            }
+            if matches!(ev, BackendEvent::Devices(_))
+                && self.after_wake.is_some_and(|until| Instant::now() < until)
+            {
+                self.reapplied.clear();
             }
             changed |= self.store.apply(ev);
         }

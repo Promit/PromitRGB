@@ -31,8 +31,9 @@ impl ChildGuard {
 }
 
 /// Calls a function each time the computer wakes from sleep or hibernation, on a
-/// thread of the system's; stops when dropped. Only on Windows so far: elsewhere
-/// [`ResumeWatch::new`] gives `None`.
+/// thread of the system's; stops when dropped. On a computer that uses Modern Standby
+/// (which sends no resume notice) the display coming back on counts as waking. Only on
+/// Windows so far: elsewhere [`ResumeWatch::new`] gives `None`.
 #[derive(Debug)]
 pub struct ResumeWatch {
     #[cfg(windows)]
@@ -113,22 +114,51 @@ mod windows {
         }
     }
 
+    use std::sync::atomic::{AtomicU32, Ordering};
+
     use windows_sys::Win32::System::Power::{
-        DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, PowerRegisterSuspendResumeNotification,
-        PowerUnregisterSuspendResumeNotification,
+        DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, GetPwrCapabilities, POWERBROADCAST_SETTING,
+        PowerRegisterSuspendResumeNotification, PowerSettingRegisterNotification,
+        PowerSettingUnregisterNotification, PowerUnregisterSuspendResumeNotification,
+        SYSTEM_POWER_CAPABILITIES,
     };
+    use windows_sys::Win32::System::SystemServices::GUID_CONSOLE_DISPLAY_STATE;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        DEVICE_NOTIFY_CALLBACK, PBT_APMRESUMEAUTOMATIC,
+        DEVICE_NOTIFY_CALLBACK, PBT_APMRESUMEAUTOMATIC, PBT_POWERSETTINGCHANGE,
     };
 
     type OnResume = Box<dyn Fn() + Send + Sync>;
 
-    /// A suspend/resume registration. The callback and its parameters live as long as it.
+    /// What the system's callback is given.
+    struct Context {
+        on_resume: OnResume,
+        /// The display's last reported state (0 off, 1 on, 2 dimmed); `NONE` until the
+        /// first report, which the system sends on registering.
+        display: AtomicU32,
+    }
+
+    const NONE: u32 = u32::MAX;
+
+    fn is_display_state(g: &windows_sys::core::GUID) -> bool {
+        let d = GUID_CONSOLE_DISPLAY_STATE;
+        (g.data1, g.data2, g.data3, g.data4) == (d.data1, d.data2, d.data3, d.data4)
+    }
+
+    /// True on a computer that uses Modern Standby (S0 low power idle) instead of sleep.
+    fn modern_standby() -> bool {
+        let mut caps = SYSTEM_POWER_CAPABILITIES::default();
+        // SAFETY: `caps` is a valid, writable struct of the expected type.
+        unsafe { GetPwrCapabilities(&mut caps) && caps.AoAc }
+    }
+
+    /// A suspend/resume registration, and on Modern Standby a display-state one. The
+    /// callback and its parameters live as long as it.
     pub struct Resume {
         handle: *mut core::ffi::c_void,
+        display_handle: *mut core::ffi::c_void,
         /// Kept alive for the system, which was given pointers to them.
         _params: Box<DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS>,
-        context: *mut OnResume,
+        context: *mut Context,
     }
 
     impl std::fmt::Debug for Resume {
@@ -139,7 +169,10 @@ mod windows {
 
     impl Resume {
         pub fn watch(on_resume: OnResume) -> std::io::Result<Self> {
-            let context = Box::into_raw(Box::new(on_resume));
+            let context = Box::into_raw(Box::new(Context {
+                on_resume,
+                display: AtomicU32::new(NONE),
+            }));
             let mut params = Box::new(DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS {
                 Callback: Some(callback),
                 Context: context.cast(),
@@ -159,25 +192,58 @@ mod windows {
                 drop(unsafe { Box::from_raw(context) });
                 return Err(std::io::Error::from_raw_os_error(err as i32));
             }
+            let mut display_handle = std::ptr::null_mut();
+            if modern_standby() {
+                // SAFETY: as above; the same parameters serve both registrations.
+                let err = unsafe {
+                    PowerSettingRegisterNotification(
+                        &GUID_CONSOLE_DISPLAY_STATE,
+                        DEVICE_NOTIFY_CALLBACK,
+                        (&raw mut *params).cast(),
+                        &mut display_handle,
+                    )
+                };
+                if err != 0 {
+                    log::warn!("can't watch the display state (Modern Standby): error {err}");
+                    display_handle = std::ptr::null_mut();
+                }
+            }
             Ok(Self {
                 handle,
+                display_handle,
                 _params: params,
                 context,
             })
         }
     }
 
-    /// The system calls this on each power event; only waking is passed on.
+    /// The system calls this on each power event; only waking is passed on: a resume,
+    /// or (Modern Standby) the display going from off to on.
     unsafe extern "system" fn callback(
         context: *const core::ffi::c_void,
         kind: u32,
-        _setting: *const core::ffi::c_void,
+        setting: *const core::ffi::c_void,
     ) -> u32 {
-        if kind == PBT_APMRESUMEAUTOMATIC && !context.is_null() {
-            // SAFETY: the context is the `OnResume` box `watch` registered, alive until
-            // Drop (and then leaked, never freed while a call could be running).
-            let on_resume = unsafe { &*context.cast::<OnResume>() };
-            on_resume();
+        if context.is_null() {
+            return 0;
+        }
+        // SAFETY: the context is the `Context` box `watch` registered, alive until Drop
+        // (and then leaked, never freed while a call could be running).
+        let context = unsafe { &*context.cast::<Context>() };
+        if kind == PBT_APMRESUMEAUTOMATIC {
+            (context.on_resume)();
+        } else if kind == PBT_POWERSETTINGCHANGE && !setting.is_null() {
+            // SAFETY: for this event the system passes a POWERBROADCAST_SETTING followed
+            // by `DataLength` bytes of data.
+            let setting = unsafe { &*setting.cast::<POWERBROADCAST_SETTING>() };
+            if is_display_state(&setting.PowerSetting) && setting.DataLength >= 4 {
+                // SAFETY: at least four bytes of data follow, as just checked.
+                let state =
+                    unsafe { std::ptr::read_unaligned(setting.Data.as_ptr().cast::<u32>()) };
+                if context.display.swap(state, Ordering::AcqRel) == 0 && state == 1 {
+                    (context.on_resume)();
+                }
+            }
         }
         0
     }
@@ -189,6 +255,9 @@ mod windows {
             // read it, and one small allocation is cheaper than that risk.
             unsafe {
                 PowerUnregisterSuspendResumeNotification(self.handle as _);
+                if !self.display_handle.is_null() {
+                    PowerSettingUnregisterNotification(self.display_handle as _);
+                }
             }
             let _ = self.context;
         }

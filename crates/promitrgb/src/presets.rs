@@ -3,6 +3,9 @@
 
 use std::time::Duration;
 
+/// How long after the computer wakes a new device list re-applies all lighting.
+const AFTER_WAKE_WINDOW: Duration = Duration::from_secs(60);
+
 use gpui_kit::*;
 use promitrgb_core::backend::Command;
 use promitrgb_core::device::DeviceKey;
@@ -170,8 +173,11 @@ impl PromitApp {
     }
 
     /// After the computer wakes: reads the devices again, and the update that follows
-    /// re-applies saved lighting to every device.
+    /// re-applies saved lighting to every device. For [`AFTER_WAKE_WINDOW`], later device
+    /// lists do the same: OpenRGB's hotplug detection brings back devices that
+    /// re-connect late.
     pub fn reapply_after_wake(&mut self) {
+        self.after_wake = Some(std::time::Instant::now() + AFTER_WAKE_WINDOW);
         self.reapplied.clear();
         self.send(promitrgb_core::backend::Command::Refresh);
     }

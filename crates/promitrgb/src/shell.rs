@@ -24,6 +24,9 @@ pub struct Shell {
     /// The unshown window a background start makes the app in is being closed: that
     /// close doesn't quit.
     closing_hidden: bool,
+    /// A re-apply after waking is waiting: more wake notices (a resume and the display
+    /// coming on) add nothing.
+    wake_pending: bool,
 }
 
 impl Global for Shell {}
@@ -57,6 +60,7 @@ pub fn start(
         tray,
         _resume: resume,
         closing_hidden: false,
+        wake_pending: false,
     });
     cx.spawn(async move |cx| {
         while let Ok(action) = rx.recv().await {
@@ -99,10 +103,14 @@ pub fn start(
 /// had a moment to come back, the device list is read again and saved lighting is put
 /// back on every device, as after a reconnect.
 fn woke_up(cx: &mut App) {
+    if std::mem::replace(&mut cx.global_mut::<Shell>().wake_pending, true) {
+        return;
+    }
     log::info!("woke from sleep; re-applying lighting shortly");
     cx.spawn(async move |cx| {
         cx.background_executor().timer(AFTER_WAKE).await;
         cx.update(|cx| {
+            cx.global_mut::<Shell>().wake_pending = false;
             if let Some(app) = cx.global::<Shell>().app.clone() {
                 app.update(cx, |app, _| app.reapply_after_wake());
             }
