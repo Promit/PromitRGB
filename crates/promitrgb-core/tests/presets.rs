@@ -11,7 +11,7 @@ const FIXTURE: &str = include_str!("../../../fixtures/g815.controllers.json");
 
 fn preset(l: Lighting) -> Preset {
     Preset {
-        id: None,
+        id: String::new(),
         name: String::new(),
         mode: None,
         lighting: l,
@@ -106,7 +106,7 @@ fn mode_snapshots_resolve_by_name_within_range() {
 }
 
 #[test]
-fn device_files_round_trip_and_old_files_still_load() {
+fn device_files_round_trip() {
     let dir = std::env::temp_dir().join(format!("promitrgb-presets-{}", std::process::id()));
     let c = MockBackend::parse_devices(FIXTURE).unwrap().remove(0).1;
     let key = promitrgb_core::device::DeviceKey::from_controller(&c);
@@ -120,15 +120,13 @@ fn device_files_round_trip_and_old_files_still_load() {
     f.lighting.save_preset("One", preset(l));
     f.save(&dir, &key).unwrap();
     assert_eq!(DeviceFile::load(&dir, &key), f);
-    // A file from M5 (palette only) loads with empty lighting.
-    std::fs::write(
-        DeviceFile::path(&dir, &key),
-        r#"{"device":null,"palette":{"saved":[{"r":1,"g":2,"b":3}],"recent":[]}}"#,
-    )
-    .unwrap();
-    let old = DeviceFile::load(&dir, &key);
-    assert_eq!(old.palette.saved.len(), 1);
-    assert!(old.lighting.presets.is_empty());
+    // A file that can't be read (here, a preset without an id) is moved aside, not
+    // written over.
+    let path = DeviceFile::path(&dir, &key);
+    std::fs::write(&path, r#"{"lighting": {"presets": [{"name": "Old"}]}}"#).unwrap();
+    assert!(DeviceFile::load(&dir, &key).lighting.presets.is_empty());
+    assert!(!path.exists());
+    assert!(path.with_extension("unreadable").exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -141,13 +139,9 @@ fn presets_get_ids_that_survive_saves_and_renames() {
     };
     dl.save_preset("Work", preset(l.clone()));
     dl.save_preset("Games", preset(l.clone()));
-    let id = dl
-        .preset("Work")
-        .unwrap()
-        .id
-        .clone()
-        .expect("saving gives an id");
-    assert_ne!(dl.preset("Games").unwrap().id.as_ref(), Some(&id));
+    let id = dl.preset("Work").unwrap().id.clone();
+    assert!(!id.is_empty(), "saving gives an id");
+    assert_ne!(dl.preset("Games").unwrap().id, id);
     // Saving over it, or renaming it, keeps the id.
     dl.save_preset(
         "Work",
@@ -163,16 +157,12 @@ fn presets_get_ids_that_survive_saves_and_renames() {
     copy.name = "Office".into();
     let name = dl.import_preset(copy);
     assert_eq!(name, "Office (2)");
-    let imported = dl.preset(&name).unwrap().id.clone().unwrap();
+    let imported = dl.preset(&name).unwrap().id.clone();
     assert_ne!(imported, id);
 }
 
 #[test]
-fn presets_saved_before_ids_get_one_when_saved_again() {
+fn a_preset_without_an_id_is_an_error() {
     let json = r#"{"presets": [{"name": "Old", "lighting": {"base": [255, 0, 0]}}]}"#;
-    let mut dl: DeviceLighting = serde_json::from_str(json).unwrap();
-    assert_eq!(dl.preset("Old").unwrap().id, None);
-    let state = dl.preset("Old").unwrap().clone();
-    dl.save_preset("Old", state);
-    assert!(dl.preset("Old").unwrap().id.is_some());
+    assert!(serde_json::from_str::<DeviceLighting>(json).is_err());
 }

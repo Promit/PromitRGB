@@ -65,11 +65,23 @@ impl DeviceFile {
     }
 
     /// Loads a device's file, or an empty one if it doesn't exist or can't be read.
+    /// Reads the device's file. A file that can't be read is moved aside (to
+    /// `<name>.unreadable`), so starting afresh never writes over it.
     pub fn load(config_dir: &Path, key: &DeviceKey) -> Self {
-        let mut f: Self = std::fs::read_to_string(Self::path(config_dir, key))
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default();
+        let path = Self::path(config_dir, key);
+        let mut f: Self = match std::fs::read_to_string(&path) {
+            Err(_) => Self::default(),
+            Ok(s) => serde_json::from_str(&s).unwrap_or_else(|e| {
+                let aside = path.with_extension("unreadable");
+                log::error!(
+                    "{} can't be read ({e}); moved to {}",
+                    path.display(),
+                    aside.display()
+                );
+                let _ = std::fs::rename(&path, &aside);
+                Self::default()
+            }),
+        };
         f.device = Some(key.clone());
         f
     }

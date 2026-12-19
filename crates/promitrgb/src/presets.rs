@@ -42,7 +42,7 @@ impl PromitApp {
             (None, None) => promitrgb_core::edit::Lighting::from_colors(d.colors()),
         };
         Some(Preset {
-            id: None,
+            id: String::new(),
             name: String::new(),
             mode,
             lighting,

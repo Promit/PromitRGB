@@ -36,6 +36,7 @@ Written by **Export…** in the preset row; read by **Import…**. One preset pe
     "led_count": 117
   },
   "preset": {
+    "id": "08d9e296-bbbc-dcaa-0250-a77dd2e25adb",
     "name": "Night",
     "mode": {
       "name": "Direct",
@@ -68,6 +69,7 @@ Written by **Export…** in the preset row; read by **Import…**. One preset pe
 | `format` | Always `"promitrgb-preset"`. Anything else is refused. |
 | `version` | Format version, currently `1`. PromitRGB refuses a file with a higher version than it knows, and says so. |
 | `device` | The device the preset was made on: `vendor`, `name`, `led_count`. Used to warn when importing onto a different device. |
+| `preset.id` | The preset's id, which profiles use to find it. Importing always gives the copy a new one. |
 | `preset.name` | The preset's name. |
 | `preset.mode` | The mode, or `null` for "whatever per-key mode the device has". See [Modes](#modes). |
 | `preset.lighting` | The colours, as a layer stack. See [Lighting](#lighting). |

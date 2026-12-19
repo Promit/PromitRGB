@@ -236,15 +236,8 @@ fn device_row(
             menu = menu.separator();
         }
         for (id, name) in &presets {
-            let Some(id) = id.clone() else {
-                // Saved before presets had ids: it has to be saved again first.
-                menu = menu.item(
-                    PopupMenuItem::new(format!("{name} (save it again to use it)")).disabled(true),
-                );
-                continue;
-            };
             let checked = current.as_deref() == Some(id.as_str());
-            let (k2, this2, choice) = (k.clone(), this.clone(), (id, name.clone()));
+            let (k2, this2, choice) = (k.clone(), this.clone(), (id.clone(), name.clone()));
             menu = menu.item(PopupMenuItem::new(name.clone()).checked(checked).on_click(
                 move |_, _, cx| {
                     this2

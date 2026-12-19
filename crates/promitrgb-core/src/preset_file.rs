@@ -136,7 +136,7 @@ impl DeviceLighting {
         let name = free_name(&preset.name, |n| self.preset(n).is_some());
         preset.name = name.clone();
         // A copy of a preset, so a preset of its own: never the id it was exported with.
-        preset.id = Some(crate::ids::new_id(&name));
+        preset.id = crate::ids::new_id(&name);
         self.presets.push(preset);
         name
     }
@@ -191,7 +191,7 @@ mod tests {
 
     fn preset(name: &str, groups: Vec<Group>) -> Preset {
         Preset {
-            id: None,
+            id: String::new(),
             name: name.into(),
             mode: None,
             lighting: Lighting {

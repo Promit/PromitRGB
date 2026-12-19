@@ -99,9 +99,8 @@ impl PromitApp {
         out
     }
 
-    /// A device's presets as `(id, name)`, from its file. A preset saved before presets
-    /// had ids has none, and can't be picked until it's saved again.
-    pub fn preset_choices(&self, key: &DeviceKey) -> Vec<(Option<String>, String)> {
+    /// A device's presets as `(id, name)`, from its file.
+    pub fn preset_choices(&self, key: &DeviceKey) -> Vec<(String, String)> {
         self.files
             .get(key)
             .map(|f| {
@@ -158,7 +157,7 @@ impl PromitApp {
                 .active
                 .as_deref()
                 .and_then(|a| f.lighting.preset(a));
-            if active.and_then(|p| p.id.as_deref()) != Some(e.preset_id.as_str())
+            if active.map(|p| p.id.as_str()) != Some(e.preset_id.as_str())
                 || f.lighting.is_modified()
             {
                 return false;
@@ -223,8 +222,7 @@ impl PromitApp {
 
     /// Makes the profile `name` from what every connected device shows now. A device
     /// showing one of its presets unchanged is included with that preset; any other
-    /// gets a new preset of what it shows, named after the profile. (So does one whose
-    /// preset was saved before presets had ids: profiles can't use that one.)
+    /// gets a new preset of what it shows, named after the profile.
     pub(crate) fn create_profile_from_current(&mut self, name: &str, cx: &mut Context<Self>) {
         let name = name.trim().to_string();
         if let Err(e) = self.profiles.check_name(&name, None) {
@@ -249,14 +247,14 @@ impl PromitApp {
                 .as_ref()
                 .and_then(|a| f.lighting.preset(a))
                 .filter(|p| p.mode == state.mode && f.lighting.lighting_for(p) == state.lighting)
-                .and_then(|p| Some((p.id.clone()?, p.name.clone())));
+                .map(|p| (p.id.clone(), p.name.clone()));
             let (preset_id, preset) = match unchanged {
                 Some(p) => p,
                 None => {
                     let preset = free_preset_name(&name, |n| f.lighting.preset(n).is_some());
                     f.lighting.save_preset(&preset, state);
-                    let id = f.lighting.preset(&preset).and_then(|p| p.id.clone());
-                    (id.expect("a saved preset has an id"), preset)
+                    let id = f.lighting.preset(&preset).map(|p| p.id.clone());
+                    (id.expect("the preset was just saved"), preset)
                 }
             };
             self.note_working_state_for(&key);
@@ -381,7 +379,7 @@ impl PromitApp {
             .files
             .get(device)
             .and_then(|f| f.lighting.preset(to))
-            .and_then(|p| p.id.clone())
+            .map(|p| p.id.clone())
         else {
             return;
         };

@@ -177,11 +177,8 @@
       "description": "A named snapshot of a device's lighting.",
       "properties": {
         "id": {
-          "description": "What profiles refer to it by, so they survive renames ([`crate::ids`]). Given\nwhen the preset is saved. A preset saved before PromitRGB had ids has none: it\ncan't be used in a profile until it's saved again. Not set on a working state.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "description": "What profiles refer to it by, so they survive renames ([`crate::ids`]). Given\nwhen the preset is saved; empty on a working state, like its name.",
+          "type": "string"
         },
         "lighting": {
           "$ref": "#/$defs/Lighting",
@@ -204,6 +201,7 @@
         }
       },
       "required": [
+        "id",
         "name",
         "lighting"
       ],
