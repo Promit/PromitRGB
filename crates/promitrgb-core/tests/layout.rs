@@ -493,3 +493,41 @@ fn a_keyboard_with_an_underglow_gets_a_tab_for_each() {
             .any(|(g, _)| g == "Letters")
     );
 }
+
+#[test]
+fn a_keyboards_other_zones_join_it_only_by_name() {
+    use orgb_proto::{Led, Zone, ZoneType};
+    let mut d = shapes("PromitRGB Test Keyboard with Underglow");
+    let c = &mut d.controller;
+    let base = c.zones[1].clone();
+    let small = |name: &str, count: u32| Zone {
+        name: name.to_string(),
+        kind: ZoneType::Linear,
+        leds_min: count,
+        leds_max: count,
+        leds_count: count,
+        matrix_map: None,
+        ..base.clone()
+    };
+    // A logo zone sits on the board; a small zone of generic lights gets a tab like
+    // any other zone, however few LEDs it has.
+    c.zones.push(small("Logo", 1));
+    c.leds.push(Led {
+        name: "Logo".into(),
+    });
+    c.zones.push(small("Indicators", 3));
+    for i in 1..=3 {
+        c.leds.push(Led {
+            name: format!("Indicators LED {i}"),
+        });
+    }
+    c.colors.resize(c.leds.len(), Default::default());
+    let l = layout_for(&d, PhysicalLayout::Ansi);
+    assert_eq!(l.block_names(), vec!["Keyboard", "Underglow", "Indicators"]);
+    let kb = l.block_only(0);
+    assert!(
+        kb.keys
+            .iter()
+            .any(|k| d.controller.leds[k.led].name == "Logo")
+    );
+}

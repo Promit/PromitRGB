@@ -7,8 +7,9 @@
 //!    OpenRGB's common key names ("Key: Escape", "Key: Number Pad 7"...). Extra keys
 //!    (G-keys, media keys, logo, lighting) are placed around it by name. This is what
 //!    makes a keyboard look like a keyboard rather than a grid. Other zones of the device
-//!    that aren't part of the keyboard's face (an underglow, a light bar) get a captioned
-//!    [`Block`] each, as in [`MatrixGrid`], with the keyboard as the first.
+//!    join it only when their LEDs are named as keys, media keys or a logo; the rest (an
+//!    underglow, a light bar, indicators) get a captioned [`Block`] each, as in
+//!    [`MatrixGrid`], with the keyboard as the first.
 //! 2. [`MatrixGrid`]: any zone with a matrix map, one cell per matrix position. A device
 //!    with several zones gets one captioned [`Block`] per zone, which the view shows one
 //!    at a time ([`DeviceLayout::block_only`], named by [`DeviceLayout::block_names`]).
@@ -407,21 +408,20 @@ impl StandardKeyboard {
     }
 
     /// Is a zone other than the keyboard part of the keyboard's face, drawn around it?
-    /// It is when it has keys or lights the board places by name (media keys, G-keys,
-    /// a logo), or only a few LEDs (indicators). Anything bigger (an underglow, a light
-    /// bar) is a zone of its own.
+    /// Only when it has keys or lights the board places by name (media keys, G-keys, a
+    /// logo). Any other zone (an underglow, a light bar, indicators), whatever its size,
+    /// is a zone of its own, with its own tab.
     fn on_board(device: &Device, zone: usize, start: usize) -> bool {
         let c = &device.controller;
         let count = c.zones[zone].leds_count as usize;
         let leds = c.leds.get(start..start + count).unwrap_or_default();
-        count <= 4
-            || leds.iter().any(|l| {
-                let n = key_name(&l.name);
-                Self::is_standard_key(n)
-                    || is_macro_key(n).is_some()
-                    || n.starts_with("Media")
-                    || n.eq_ignore_ascii_case("Logo")
-            })
+        leds.iter().any(|l| {
+            let n = key_name(&l.name);
+            Self::is_standard_key(n)
+                || is_macro_key(n).is_some()
+                || n.starts_with("Media")
+                || n.eq_ignore_ascii_case("Logo")
+        })
     }
 }
 
