@@ -111,13 +111,9 @@ impl PromitApp {
             .map(|d| d.name().to_string())
             .unwrap_or_default();
         let answer = window.prompt(
-            PromptLevel::Warning,
-            &format!("Save {} to the {}?", mode.name, device),
-            Some(
-                "The device will show it by itself, even when PromitRGB isn't running, until \
-                 something saves over it.\n\nSaving writes to the device's own memory, which \
-                 wears with use: save once you've settled on a look, not after every change.",
-            ),
+            PromptLevel::Info,
+            &format!("Save {} to the {}'s flash memory?", mode.name, device),
+            Some("It stays on the device when PromitRGB isn't running."),
             &[
                 PromptButton::Other("Save".into()),
                 PromptButton::Cancel("Cancel".into()),
