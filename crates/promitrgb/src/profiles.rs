@@ -1,0 +1,368 @@
+//! Profiles: applying several devices' presets together, making a profile from the
+//! lighting shown now, and keeping profiles in step with renamed presets. Profiles hold
+//! no lighting of their own (see [`promitrgb_core::profiles`]).
+
+use gpui_kit::*;
+use orgb_proto::DeviceType;
+use promitrgb_core::device::{DeviceKey, category_rank};
+use promitrgb_core::presets::Preset;
+use promitrgb_core::profiles::{Profile, ProfileEntry, Profiles};
+use promitrgb_core::settings::config_dir;
+
+use crate::app::{PromitApp, Section};
+use crate::presets::Renaming;
+
+/// How one device of a profile stands right now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EntryState {
+    /// Connected, with the preset: applying the profile applies it.
+    Ready,
+    /// The device isn't connected now; it's skipped.
+    NotConnected,
+    /// The device is paused; it's skipped.
+    Paused,
+    /// The device no longer has the preset; it's skipped.
+    PresetMissing,
+}
+
+impl PromitApp {
+    /// Devices in the sidebar's order (by category, then name), paused ones included.
+    pub fn sidebar_order(&self) -> Vec<DeviceKey> {
+        let mut v: Vec<(DeviceType, String, DeviceKey)> = self
+            .store
+            .devices()
+            .iter()
+            .map(|d| (d.device_type(), d.name().to_string(), d.key.clone()))
+            .chain(
+                self.released_devices()
+                    .map(|p| (p.device_type, p.key.name.clone(), p.key.clone())),
+            )
+            .collect();
+        v.sort_by(|a, b| {
+            category_rank(a.0)
+                .cmp(&category_rank(b.0))
+                .then_with(|| a.1.cmp(&b.1))
+        });
+        v.into_iter().map(|(_, _, k)| k).collect()
+    }
+
+    /// A device's type, when it's connected or paused.
+    pub fn device_type_of(&self, key: &DeviceKey) -> Option<DeviceType> {
+        self.store.by_key(key).map(|d| d.device_type()).or_else(|| {
+            self.released_devices()
+                .find(|p| &p.key == key)
+                .map(|p| p.device_type)
+        })
+    }
+
+    pub fn load_profiles() -> Profiles {
+        Profiles::load(&Profiles::dir_in(&config_dir()))
+    }
+
+    /// Shows the profile `name` on the Profiles page.
+    pub fn select_profile(&mut self, name: Option<String>, cx: &mut Context<Self>) {
+        self.selected_profile = name;
+        self.profile_error = None;
+        self.section = Section::Profiles;
+        self.load_profile_device_files();
+        cx.notify();
+    }
+
+    /// Loads the files (and so the presets) of every device the Profiles page shows:
+    /// the connected ones and the ones profiles name.
+    pub fn load_profile_device_files(&mut self) {
+        let keys: Vec<DeviceKey> = self
+            .store
+            .devices()
+            .iter()
+            .map(|d| d.key.clone())
+            .chain(
+                self.profiles
+                    .iter()
+                    .flat_map(|p| p.entries.iter().map(|e| e.device.clone())),
+            )
+            .collect();
+        for k in keys {
+            self.device_file(&k);
+        }
+    }
+
+    /// The devices a profile's page lists: connected ones in the sidebar's order, then
+    /// the ones it names that aren't connected.
+    pub fn profile_devices(&self, profile: &Profile) -> Vec<DeviceKey> {
+        let mut out: Vec<DeviceKey> = self.sidebar_order();
+        for e in &profile.entries {
+            if !out.contains(&e.device) {
+                out.push(e.device.clone());
+            }
+        }
+        out
+    }
+
+    /// A device's preset names, from its file.
+    pub fn preset_names(&self, key: &DeviceKey) -> Vec<String> {
+        self.files
+            .get(key)
+            .map(|f| f.lighting.presets.iter().map(|p| p.name.clone()).collect())
+            .unwrap_or_default()
+    }
+
+    pub fn entry_state(&self, entry: &ProfileEntry) -> EntryState {
+        if self.is_paused(&entry.device) {
+            EntryState::Paused
+        } else if self.store.by_key(&entry.device).is_none() {
+            EntryState::NotConnected
+        } else if self
+            .files
+            .get(&entry.device)
+            .and_then(|f| f.lighting.preset(&entry.preset))
+            .is_none()
+        {
+            EntryState::PresetMissing
+        } else {
+            EntryState::Ready
+        }
+    }
+
+    /// Is the profile what the devices show now: every connected device it names on its
+    /// preset, unchanged?
+    pub fn profile_in_effect(&self, profile: &Profile) -> bool {
+        let mut any = false;
+        for e in &profile.entries {
+            match self.entry_state(e) {
+                EntryState::Ready => {}
+                EntryState::NotConnected | EntryState::Paused => continue,
+                EntryState::PresetMissing => return false,
+            }
+            let Some(f) = self.files.get(&e.device) else {
+                return false;
+            };
+            if f.lighting.active.as_deref() != Some(e.preset.as_str()) || f.lighting.is_modified() {
+                return false;
+            }
+            any = true;
+        }
+        any
+    }
+
+    /// Applies a profile: each connected device it names switches to its preset. Devices
+    /// it doesn't name, and ones it can't reach, are left as they are. `window` is the
+    /// window's, when there is one, to bring the shown device's controls up to date.
+    pub fn apply_profile(
+        &mut self,
+        name: &str,
+        window: Option<&mut Window>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(profile) = self.profiles.get(name).cloned() else {
+            return;
+        };
+        self.load_profile_device_files();
+        let mut applied = 0;
+        let mut shown_changed = false;
+        for e in &profile.entries {
+            if self.entry_state(e) != EntryState::Ready {
+                continue;
+            }
+            let f = self.device_file(&e.device);
+            let Some(p) = f.lighting.preset(&e.preset).cloned() else {
+                continue;
+            };
+            let state = Preset {
+                lighting: f.lighting.lighting_for(&p),
+                ..p
+            };
+            f.lighting.active = Some(e.preset.clone());
+            self.apply_state(&e.device, &state, true);
+            self.note_working_state_for(&e.device);
+            applied += 1;
+            shown_changed |= self.selected.as_ref() == Some(&e.device);
+        }
+        log::info!("applied profile {name}: {applied} device(s)");
+        if shown_changed {
+            self.color_selection = None;
+            match window {
+                Some(window) => self.after_mode_change(window, cx),
+                None => {
+                    self.mode_color_index = 0;
+                    self.speed_synced = None;
+                }
+            }
+        }
+        self.flush_device_files();
+        cx.notify();
+    }
+
+    /// Starts making a profile from the lighting shown now: asks for its name first,
+    /// since presets made for it take the same name.
+    pub fn start_new_profile(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.section = Section::Profiles;
+        self.selected_profile = None;
+        self.profile_error = None;
+        let name = self.profiles.next_name();
+        self.begin_rename(Renaming::NewProfile, name, window, cx);
+    }
+
+    /// Makes the profile `name` from what every connected device shows now. A device
+    /// showing one of its presets unchanged is included with that preset; any other
+    /// gets a new preset of what it shows, named after the profile.
+    pub(crate) fn create_profile_from_current(&mut self, name: &str, cx: &mut Context<Self>) {
+        let name = name.trim().to_string();
+        if let Err(e) = self.profiles.check_name(&name, None) {
+            self.profile_error = Some(e.to_string());
+            cx.notify();
+            return;
+        }
+        let keys: Vec<DeviceKey> = self
+            .sidebar_order()
+            .into_iter()
+            .filter(|k| self.store.by_key(k).is_some() && !self.is_paused(k))
+            .collect();
+        let mut entries = Vec::new();
+        for key in keys {
+            let Some(state) = self.working_state(&key) else {
+                continue;
+            };
+            let f = self.device_file(&key);
+            let unchanged = f
+                .lighting
+                .active
+                .as_ref()
+                .and_then(|a| f.lighting.preset(a))
+                .filter(|p| p.mode == state.mode && f.lighting.lighting_for(p) == state.lighting)
+                .map(|p| p.name.clone());
+            let preset = match unchanged {
+                Some(p) => p,
+                None => {
+                    let preset = free_preset_name(&name, |n| f.lighting.preset(n).is_some());
+                    f.lighting.save_preset(&preset, state);
+                    preset
+                }
+            };
+            self.note_working_state_for(&key);
+            entries.push(ProfileEntry {
+                device: key,
+                preset,
+            });
+        }
+        self.flush_device_files();
+        let profile = Profile {
+            name: name.clone(),
+            entries,
+        };
+        match self.profiles.add(profile) {
+            Ok(()) => {
+                self.selected_profile = Some(name);
+                self.profile_error = None;
+                self.profiles_changed(cx);
+            }
+            Err(e) => self.profile_error = Some(format!("Couldn't save the profile: {e}")),
+        }
+        cx.notify();
+    }
+
+    /// Includes a device in the shown profile with `preset`, or leaves it out.
+    pub fn set_profile_preset(
+        &mut self,
+        device: &DeviceKey,
+        preset: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(mut p) = self
+            .selected_profile
+            .as_deref()
+            .and_then(|n| self.profiles.get(n))
+            .cloned()
+        else {
+            return;
+        };
+        p.set_preset(device, preset);
+        if let Err(e) = self.profiles.update(p) {
+            self.profile_error = Some(format!("Couldn't save the profile: {e}"));
+        }
+        cx.notify();
+    }
+
+    pub fn start_profile_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(name) = self.selected_profile.clone() {
+            self.profile_error = None;
+            self.begin_rename(Renaming::Profile(name.clone()), name, window, cx);
+        }
+    }
+
+    pub(crate) fn rename_profile(&mut self, from: &str, to: &str, cx: &mut Context<Self>) {
+        let to = to.trim();
+        if to == from {
+            return;
+        }
+        match self.profiles.rename(from, to) {
+            Ok(()) => {
+                self.selected_profile = Some(to.to_string());
+                self.profile_error = None;
+                self.profiles_changed(cx);
+            }
+            Err(e) => self.profile_error = Some(e.to_string()),
+        }
+    }
+
+    /// Asks before deleting the shown profile. Its presets stay with their devices.
+    pub fn confirm_delete_profile(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(name) = self.selected_profile.clone() else {
+            return;
+        };
+        let answer = window.prompt(
+            PromptLevel::Warning,
+            &format!("Delete the profile \"{name}\"?"),
+            Some("Devices keep their presets and their current lighting."),
+            &[
+                PromptButton::Other("Delete".into()),
+                PromptButton::Cancel("Cancel".into()),
+            ],
+            cx,
+        );
+        cx.spawn(async move |this, cx| {
+            if answer.await == Ok(0) {
+                this.update(cx, |app, cx| {
+                    match app.profiles.delete(&name) {
+                        Ok(()) => {
+                            app.selected_profile = None;
+                            app.profiles_changed(cx);
+                        }
+                        Err(e) => {
+                            app.profile_error = Some(format!("Couldn't delete the profile: {e}"))
+                        }
+                    }
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
+    /// A device's preset was renamed: profiles using it follow.
+    pub(crate) fn follow_preset_rename(&mut self, device: &DeviceKey, from: &str, to: &str) {
+        if let Err(e) = self.profiles.preset_renamed(device, from, to) {
+            log::warn!("couldn't update profiles for the renamed preset: {e}");
+        }
+    }
+
+    /// The list of profiles changed: the tray menu follows.
+    pub(crate) fn profiles_changed(&mut self, cx: &mut Context<Self>) {
+        crate::shell::set_tray_profiles(self.profiles.names(), cx);
+    }
+}
+
+/// `name`, or "name (2)" and so on when the device already has a preset called that.
+fn free_preset_name(name: &str, taken: impl Fn(&str) -> bool) -> String {
+    (1..)
+        .map(|n| {
+            if n == 1 {
+                name.to_string()
+            } else {
+                format!("{name} ({n})")
+            }
+        })
+        .find(|n| !taken(n))
+        .unwrap()
+}

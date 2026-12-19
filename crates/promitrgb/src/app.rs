@@ -114,6 +114,12 @@ pub struct PromitApp {
     /// What was last saved to a device's memory. The Save to device button reads
     /// "Saved" while the device still shows it.
     pub saved_to_device: Option<SavedToDevice>,
+    /// The profiles in the settings folder.
+    pub profiles: promitrgb_core::profiles::Profiles,
+    /// The profile shown on the Profiles page.
+    pub selected_profile: Option<String>,
+    /// Why the last profile change failed, shown on the Profiles page.
+    pub profile_error: Option<String>,
     /// (device, mode, speed) the speed slider last showed, so it follows outside changes.
     pub speed_synced: Option<(DeviceKey, usize, u32)>,
     _poll: Task<()>,
@@ -390,6 +396,9 @@ impl PromitApp {
             speed,
             mode_color_index: 0,
             saved_to_device: None,
+            profiles: Self::load_profiles(),
+            selected_profile: None,
+            profile_error: None,
             speed_synced: None,
             unsaved_files: HashSet::new(),
             save_soon,
@@ -562,6 +571,8 @@ impl PromitApp {
         }
         if changed && matches!(self.store.status, ConnectionStatus::Connected { .. }) {
             self.reapply_on_connect();
+            // Profiles show which are in effect, from every device's presets.
+            self.load_profile_device_files();
         }
         if changed {
             // Keep a selection (a paused device stays selectable); otherwise select the
@@ -608,6 +619,11 @@ impl PromitApp {
             self.request_drivers();
             self.start_at_sign_in = crate::autostart::is_enabled();
             self.sign_in_error = None;
+        }
+        if s == Section::Profiles {
+            self.selected_profile = None;
+            self.profile_error = None;
+            self.load_profile_device_files();
         }
         self.section = s;
         cx.notify();

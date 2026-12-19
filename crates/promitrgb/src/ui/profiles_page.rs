@@ -1,0 +1,277 @@
+//! The Profiles page: with no profile picked, what profiles are and New profile from the
+//! current lighting; with one picked, Apply, Rename, Delete and a row per device choosing
+//! which of its presets the profile applies (or leaving it out).
+
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::Input;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use promitrgb_core::device::DeviceKey;
+use promitrgb_core::profiles::{Profile, ProfileEntry};
+
+use super::page::page;
+use super::style::size;
+use super::widgets::{heading, icon};
+use crate::app::PromitApp;
+use crate::presets::Renaming;
+use crate::profiles::EntryState;
+
+pub fn render(app: &PromitApp, cx: &mut Context<PromitApp>) -> AnyElement {
+    match app
+        .selected_profile
+        .as_deref()
+        .and_then(|n| app.profiles.get(n))
+        .cloned()
+    {
+        Some(p) if app.renaming != Some(Renaming::NewProfile) => profile_page(app, &p, cx),
+        _ => overview(app, cx),
+    }
+}
+
+fn error_line(app: &PromitApp, cx: &App) -> Option<Div> {
+    app.profile_error.as_ref().map(|e| {
+        div()
+            .text_sm()
+            .text_color(cx.theme().danger)
+            .child(e.clone())
+    })
+}
+
+/// No profile picked: what profiles do, and making one.
+fn overview(app: &PromitApp, cx: &mut Context<PromitApp>) -> AnyElement {
+    let theme = cx.theme().clone();
+    let naming = app.renaming == Some(Renaming::NewProfile);
+    let create = if naming {
+        h_flex()
+            .gap_2()
+            .items_center()
+            .child(div().text_sm().child("Name"))
+            .child(
+                div()
+                    .w(size::PRESET_RENAME)
+                    .child(Input::new(&app.rename_input).small()),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child("Enter to create"),
+            )
+    } else {
+        h_flex().child(
+            Button::new("new-profile")
+                .label("New profile from current lighting")
+                .primary()
+                .small()
+                .on_click(cx.listener(|app, _, window, cx| app.start_new_profile(window, cx))),
+        )
+    };
+    page()
+        .child(
+            div()
+                .text_xl()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child("Profiles"),
+        )
+        .child(
+            div()
+                .max_w(px(560.))
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .child(
+                    "A profile switches several devices to chosen presets at once. Devices it \
+                     leaves out keep their lighting. A new profile takes each device's preset \
+                     as shown now; a device whose lighting isn't saved as a preset gets one, \
+                     named after the profile.",
+                ),
+        )
+        .child(create)
+        .children(error_line(app, cx))
+        .when(!naming && app.profiles.is_empty(), |p| {
+            p.child(
+                div()
+                    .text_sm()
+                    .text_color(theme.muted_foreground)
+                    .child("No profiles yet."),
+            )
+        })
+        .into_any_element()
+}
+
+/// One profile: its name and actions, then its devices.
+fn profile_page(app: &PromitApp, profile: &Profile, cx: &mut Context<PromitApp>) -> AnyElement {
+    let theme = cx.theme().clone();
+    let renaming = app.renaming == Some(Renaming::Profile(profile.name.clone()));
+    let in_effect = app.profile_in_effect(profile);
+    let title = if renaming {
+        div()
+            .w(size::PRESET_RENAME)
+            .child(Input::new(&app.rename_input).small())
+            .into_any_element()
+    } else {
+        div()
+            .text_xl()
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(profile.name.clone())
+            .into_any_element()
+    };
+    let name = profile.name.clone();
+    let actions = h_flex()
+        .gap_1()
+        .items_center()
+        .child(
+            Button::new("apply-profile")
+                .label("Apply")
+                .primary()
+                .small()
+                .on_click(cx.listener(move |app, _, window, cx| {
+                    app.apply_profile(&name, Some(window), cx)
+                })),
+        )
+        .child(
+            Button::new("rename-profile")
+                .label("Rename")
+                .ghost()
+                .small()
+                .on_click(cx.listener(|app, _, window, cx| app.start_profile_rename(window, cx))),
+        )
+        .child(
+            Button::new("delete-profile")
+                .label("Delete")
+                .ghost()
+                .small()
+                .on_click(cx.listener(|app, _, window, cx| app.confirm_delete_profile(window, cx))),
+        );
+
+    let mut rows = v_flex().gap_1();
+    for key in app.profile_devices(profile) {
+        rows = rows.child(device_row(app, profile, &key, cx));
+    }
+
+    page()
+        .child(
+            h_flex()
+                .gap_3()
+                .items_center()
+                .flex_wrap()
+                .child(title)
+                .when(in_effect, |r| {
+                    r.child(
+                        div()
+                            .text_xs()
+                            .px_2()
+                            .py_0p5()
+                            .rounded(px(4.))
+                            .bg(theme.secondary)
+                            .text_color(theme.secondary_foreground)
+                            .child("In effect"),
+                    )
+                })
+                .child(actions),
+        )
+        .children(error_line(app, cx))
+        .child(
+            v_flex()
+                .gap(size::SMALL_GAP)
+                .child(heading("Devices", cx))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child("Pick each device's preset, or leave the device out."),
+                )
+                .child(rows),
+        )
+        .into_any_element()
+}
+
+/// A device in a profile: icon, name, how it stands, and its preset (or "Not included").
+fn device_row(
+    app: &PromitApp,
+    profile: &Profile,
+    key: &DeviceKey,
+    cx: &mut Context<PromitApp>,
+) -> impl IntoElement {
+    let theme = cx.theme().clone();
+    let chosen = profile.preset_for(key).map(str::to_string);
+    let presets = app.preset_names(key);
+    let state = chosen.as_ref().map(|p| {
+        app.entry_state(&ProfileEntry {
+            device: key.clone(),
+            preset: p.clone(),
+        })
+    });
+    let note = match state {
+        Some(EntryState::NotConnected) => Some("Not connected: skipped"),
+        Some(EntryState::Paused) => Some("Paused: skipped"),
+        Some(EntryState::PresetMissing) => Some("This preset no longer exists: skipped"),
+        _ if chosen.is_none() && presets.is_empty() => Some("No presets yet"),
+        _ => None,
+    };
+    let label = chosen.clone().unwrap_or_else(|| "Not included".to_string());
+    let device_icon = app
+        .device_type_of(key)
+        .map_or("icons/cpu.svg", super::side_panel::device_icon);
+    let this = cx.entity().downgrade();
+    let (k, current) = (key.clone(), chosen.clone());
+    let picker = Button::new(SharedString::from(format!(
+        "profile-preset-{}",
+        key.file_stem()
+    )))
+    .label(label)
+    .dropdown_caret(true)
+    .small()
+    .outline()
+    .when(chosen.is_none(), |b| b.ghost())
+    .dropdown_menu(move |mut menu, _, _| {
+        let (k2, this2) = (k.clone(), this.clone());
+        menu = menu.item(
+            PopupMenuItem::new("Not included")
+                .checked(current.is_none())
+                .on_click(move |_, _, cx| {
+                    this2
+                        .update(cx, |app, cx| app.set_profile_preset(&k2, None, cx))
+                        .ok();
+                }),
+        );
+        if !presets.is_empty() {
+            menu = menu.separator();
+        }
+        for name in &presets {
+            let (k2, this2, n) = (k.clone(), this.clone(), name.clone());
+            menu = menu.item(
+                PopupMenuItem::new(name.clone())
+                    .checked(current.as_deref() == Some(name.as_str()))
+                    .on_click(move |_, _, cx| {
+                        this2
+                            .update(cx, |app, cx| {
+                                app.set_profile_preset(&k2, Some(n.clone()), cx)
+                            })
+                            .ok();
+                    }),
+            );
+        }
+        menu
+    });
+    h_flex()
+        .gap_3()
+        .items_center()
+        .min_h(size::ROW_HEIGHT)
+        .child(
+            icon(device_icon)
+                .size_4()
+                .text_color(theme.muted_foreground),
+        )
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(div().text_sm().truncate().child(key.name.clone()))
+                .children(
+                    note.map(|n| div().text_xs().text_color(theme.muted_foreground).child(n)),
+                ),
+        )
+        .child(picker)
+}

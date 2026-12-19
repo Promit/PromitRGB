@@ -51,7 +51,7 @@ pub fn start(
     let resume = promitrgb_sys::ResumeWatch::new(move || {
         let _ = woke.try_send(TrayAction::Woke);
     });
-    let tray = Tray::new(tx);
+    let tray = Tray::new(tx, &PromitApp::load_profiles().names());
     cx.set_global(Shell {
         app: None,
         start: Some((settings, backend, live)),
@@ -68,6 +68,7 @@ pub fn start(
                 TrayAction::Show => show(cx),
                 TrayAction::Quit => cx.quit(),
                 TrayAction::Woke => woke_up(cx),
+                TrayAction::ApplyProfile(name) => apply_profile(&name, cx),
             });
         }
     })
@@ -102,6 +103,31 @@ pub fn start(
 /// Devices often go back to their own lighting while the computer sleeps. Once they've
 /// had a moment to come back, the device list is read again and saved lighting is put
 /// back on every device, as after a reconnect.
+/// Applies a profile picked in the tray menu.
+fn apply_profile(name: &str, cx: &mut App) {
+    let Some(app) = cx.global::<Shell>().app.clone() else {
+        return;
+    };
+    // With the window open, its controls follow the shown device's new preset.
+    let window = cx.global::<Shell>().window;
+    let in_window = window.is_some_and(|w| {
+        w.update(cx, |_, window, cx| {
+            app.update(cx, |app, cx| app.apply_profile(name, Some(window), cx));
+        })
+        .is_ok()
+    });
+    if !in_window {
+        app.update(cx, |app, cx| app.apply_profile(name, None, cx));
+    }
+}
+
+/// Lists the profiles in the tray menu.
+pub fn set_tray_profiles(names: Vec<String>, cx: &mut App) {
+    if let Some(tray) = cx.try_global::<Shell>().and_then(|s| s.tray.as_ref()) {
+        tray.set_profiles(&names);
+    }
+}
+
 fn woke_up(cx: &mut App) {
     if std::mem::replace(&mut cx.global_mut::<Shell>().wake_pending, true) {
         return;

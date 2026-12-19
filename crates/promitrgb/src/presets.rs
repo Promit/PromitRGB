@@ -24,7 +24,7 @@ pub(crate) const SAVE_INTERVAL: Duration = Duration::from_millis(500);
 
 impl PromitApp {
     /// The working state of a device: its active mode and edited layer stack.
-    fn working_state(&self, key: &DeviceKey) -> Option<Preset> {
+    pub(crate) fn working_state(&self, key: &DeviceKey) -> Option<Preset> {
         let d = self.store.by_key(key)?;
         let c = &d.controller;
         let mode = usize::try_from(c.active_mode)
@@ -50,9 +50,14 @@ impl PromitApp {
 
     /// Records the shown device's working state; written to disk shortly.
     pub fn note_working_state(&mut self) {
-        let Some(key) = self.selected.clone() else {
-            return;
-        };
+        if let Some(key) = self.selected.clone() {
+            self.note_working_state_for(&key);
+        }
+    }
+
+    /// Records a device's working state; written to disk shortly.
+    pub(crate) fn note_working_state_for(&mut self, key: &DeviceKey) {
+        let key = key.clone();
         let Some(state) = self.working_state(&key) else {
             return;
         };
@@ -81,7 +86,7 @@ impl PromitApp {
 
     /// Puts a saved state on a device: its mode, and its colours in per-key modes.
     /// Makes an editor for it, replacing undo history with one step back to before.
-    fn apply_state(&mut self, key: &DeviceKey, state: &Preset, undoable: bool) {
+    pub(crate) fn apply_state(&mut self, key: &DeviceKey, state: &Preset, undoable: bool) {
         let Some(d) = self.store.by_key(key) else {
             return;
         };
@@ -266,7 +271,7 @@ impl PromitApp {
         self.begin_rename(Renaming::Group(id), name, window, cx);
     }
 
-    fn begin_rename(
+    pub(crate) fn begin_rename(
         &mut self,
         what: Renaming,
         current: String,
@@ -289,14 +294,29 @@ impl PromitApp {
             return;
         };
         let to = self.rename_input.read(cx).value().trim().to_string();
+        match &what {
+            Renaming::NewProfile => {
+                self.create_profile_from_current(&to, cx);
+                return;
+            }
+            Renaming::Profile(from) => {
+                let from = from.clone();
+                self.rename_profile(&from, &to, cx);
+                cx.notify();
+                return;
+            }
+            _ => {}
+        }
         let Some(key) = self.selected.clone() else {
             return;
         };
         match what {
+            Renaming::NewProfile | Renaming::Profile(_) => {}
             Renaming::Preset(from) => {
                 if to != from && self.device_file(&key).lighting.rename_preset(&from, &to) {
-                    self.unsaved_files.insert(key);
+                    self.unsaved_files.insert(key.clone());
                     self.flush_device_files();
+                    self.follow_preset_rename(&key, &from, &to);
                 }
             }
             Renaming::Group(id) => {
@@ -322,6 +342,10 @@ impl PromitApp {
 pub enum Renaming {
     Preset(String),
     Group(u32),
+    /// A profile, by its current name.
+    Profile(String),
+    /// The name of a profile about to be made from the current lighting.
+    NewProfile,
 }
 
 fn resolved_is_none_and_not_direct(app: &PromitApp, key: &DeviceKey) -> bool {

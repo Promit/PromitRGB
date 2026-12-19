@@ -2,7 +2,7 @@
 //! section's items under it, and Settings across the bottom.
 
 use gpui_kit::component::menu::ContextMenuExt as _;
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orgb_proto::DeviceType;
@@ -54,7 +54,9 @@ pub fn render(
     let mut sections = v_flex().px_1().py_2().gap_3();
     for s in Section::TOP {
         // A section's heading is highlighted when its own page is shown, not one of its items.
-        let active = app.section == s && !(s == Section::Devices && app.selected.is_some());
+        let active = app.section == s
+            && !(s == Section::Devices && app.selected.is_some())
+            && !(s == Section::Profiles && app.selected_profile.is_some());
         let mut block = v_flex().gap_px().child(
             row(
                 SharedString::from(format!("section-{}", s.title())),
@@ -68,6 +70,9 @@ pub fn render(
         );
         if s == Section::Devices {
             block = block.child(device_list(app, cx));
+        }
+        if s == Section::Profiles {
+            block = block.child(profile_list(app, cx));
         }
         sections = sections.child(block);
     }
@@ -196,6 +201,38 @@ fn row(id: SharedString, active: bool, cx: &App) -> Stateful<Div> {
         .cursor_pointer()
         .when(active, |s| s.bg(accent).text_color(accent_fg))
         .when(!active, |s| s.hover(|s| s.bg(accent.opacity(0.6))))
+}
+
+/// The profiles under the Profiles heading, the ones in effect marked.
+fn profile_list(app: &PromitApp, cx: &mut Context<PromitApp>) -> impl IntoElement {
+    let theme = cx.theme().clone();
+    let mut list = v_flex().gap_px().pl(size::SIDEBAR_INDENT);
+    for p in app.profiles.iter() {
+        let name = p.name.clone();
+        let active =
+            app.section == Section::Profiles && app.selected_profile.as_deref() == Some(&name);
+        let in_effect = app.profile_in_effect(p);
+        list = list.child(
+            row(
+                SharedString::from(format!(
+                    "profile-{}",
+                    promitrgb_core::profiles::file_stem(&name)
+                )),
+                active,
+                cx,
+            )
+            .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+            .when(in_effect, |r| {
+                r.child(
+                    Icon::new(IconName::Check)
+                        .size_3p5()
+                        .text_color(theme.muted_foreground),
+                )
+            })
+            .on_click(cx.listener(move |app, _, _, cx| app.select_profile(Some(name.clone()), cx))),
+        );
+    }
+    list
 }
 
 /// One sidebar entry under Devices: a device the server lists, or a paused one it

@@ -31,12 +31,7 @@ pub fn render(
             )
             .into_any_element(),
         },
-        Section::Profiles => empty(
-            "Profiles",
-            "Coming later: lighting for every device, saved together.",
-            cx,
-        )
-        .into_any_element(),
+        Section::Profiles => super::profiles_page::render(app, cx),
         Section::Games => {
             empty("Games", "Coming later: lighting that reacts to games.", cx).into_any_element()
         }

@@ -1,22 +1,28 @@
-//! The tray icon: open the window, or quit. Clicks arrive on the tray's own callbacks and
-//! are passed to the app over a channel, so nothing runs while the icon is idle.
+//! The tray icon: open the window, apply a profile, or quit. Clicks arrive on the tray's
+//! own callbacks and are passed to the app over a channel, so nothing runs while the icon
+//! is idle.
 
-use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
+use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
 /// What a click on the tray (or a later launch) asks for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TrayAction {
     Show,
     Quit,
+    /// Apply the profile with this name.
+    ApplyProfile(String),
     /// Not from the tray: the computer woke from sleep.
     Woke,
 }
 
 /// Keeps the icon in the tray while held.
 pub struct Tray {
-    _icon: TrayIcon,
+    icon: TrayIcon,
 }
+
+/// Menu item ids for profiles: this prefix, then the profile's name.
+const PROFILE_ID: &str = "profile:";
 
 impl std::fmt::Debug for Tray {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -27,20 +33,24 @@ impl std::fmt::Debug for Tray {
 impl Tray {
     /// Puts the icon in the tray, sending clicks to `actions`. `None` when there is no
     /// tray to put it in (or it couldn't be made): then closing the window must quit.
-    pub fn new(actions: async_channel::Sender<TrayAction>) -> Option<Self> {
-        let open = MenuItem::with_id(MenuId::new("open"), "Open PromitRGB", true, None);
-        let quit = MenuItem::with_id(MenuId::new("quit"), "Quit PromitRGB", true, None);
-        let menu = Menu::new();
-        if let Err(e) = menu.append_items(&[&open, &PredefinedMenuItem::separator(), &quit]) {
-            log::warn!("tray menu: {e}");
-            return None;
-        }
+    pub fn new(actions: async_channel::Sender<TrayAction>, profiles: &[String]) -> Option<Self> {
+        let menu = match menu(profiles) {
+            Ok(m) => m,
+            Err(e) => {
+                log::warn!("tray menu: {e}");
+                return None;
+            }
+        };
         let tx = actions.clone();
         MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |e: MenuEvent| {
-            let action = match e.id().as_ref() {
+            let id = e.id().as_ref();
+            let action = match id {
                 "open" => TrayAction::Show,
                 "quit" => TrayAction::Quit,
-                _ => return,
+                _ => match id.strip_prefix(PROFILE_ID) {
+                    Some(name) => TrayAction::ApplyProfile(name.to_string()),
+                    None => return,
+                },
             };
             let _ = tx.try_send(action);
         })));
@@ -77,7 +87,7 @@ impl Tray {
         {
             Ok(icon) => {
                 log::info!("tray icon added");
-                Some(Self { _icon: icon })
+                Some(Self { icon })
             }
             Err(e) => {
                 log::warn!("no tray icon: {e}");
@@ -85,6 +95,41 @@ impl Tray {
             }
         }
     }
+}
+
+impl Tray {
+    /// Lists these profiles in the menu.
+    pub fn set_profiles(&self, profiles: &[String]) {
+        match menu(profiles) {
+            Ok(m) => self.icon.set_menu(Some(Box::new(m))),
+            Err(e) => log::warn!("tray menu: {e}"),
+        }
+    }
+}
+
+/// Open, the profiles (in a submenu, when there are any), and Quit.
+fn menu(profiles: &[String]) -> tray_icon::menu::Result<Menu> {
+    let open = MenuItem::with_id(MenuId::new("open"), "Open PromitRGB", true, None);
+    let quit = MenuItem::with_id(MenuId::new("quit"), "Quit PromitRGB", true, None);
+    let menu = Menu::new();
+    menu.append(&open)?;
+    if !profiles.is_empty() {
+        let sub = Submenu::new("Apply profile", true);
+        for name in profiles {
+            // Menus treat & as a mnemonic marker; && shows one.
+            let label = name.replace('&', "&&");
+            sub.append(&MenuItem::with_id(
+                MenuId::new(format!("{PROFILE_ID}{name}")),
+                label,
+                true,
+                None,
+            ))?;
+        }
+        menu.append(&sub)?;
+    }
+    menu.append(&PredefinedMenuItem::separator())?;
+    menu.append(&quit)?;
+    Ok(menu)
 }
 
 const ICON_SIZE: u32 = 32;
