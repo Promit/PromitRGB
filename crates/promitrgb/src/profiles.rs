@@ -226,6 +226,23 @@ impl PromitApp {
         self.begin_rename(Renaming::NewProfile, name, window, cx);
     }
 
+    /// Makes an empty profile ("Profile N"), shows it and starts renaming it; devices
+    /// are then added one by one from its page.
+    pub fn new_blank_profile(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let profile = Profile::new(&self.profiles.next_name());
+        let (id, name) = (profile.id.clone(), profile.name.clone());
+        if let Err(e) = self.profiles.add(profile) {
+            self.profile_error = Some(format!("Couldn't save the profile: {e}"));
+            cx.notify();
+            return;
+        }
+        self.section = Section::Profiles;
+        self.selected_profile = Some(id.clone());
+        self.profile_error = None;
+        self.profiles_changed(cx);
+        self.begin_rename(Renaming::Profile(id), name, window, cx);
+    }
+
     /// Makes the profile `name` from what every connected device shows now. A device
     /// showing one of its presets unchanged is included with that preset; any other
     /// gets a new preset of what it shows, named after the profile.

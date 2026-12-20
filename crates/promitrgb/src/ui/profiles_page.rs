@@ -70,6 +70,15 @@ fn overview(app: &PromitApp, cx: &mut Context<PromitApp>) -> AnyElement {
                     .on_click(cx.listener(|app, _, window, cx| app.start_new_profile(window, cx))),
             )
             .child(
+                Button::new("blank-profile")
+                    .icon(IconName::Plus)
+                    .label("New blank profile")
+                    .ghost()
+                    .small()
+                    .tooltip("Make an empty profile, then pick each device's preset")
+                    .on_click(cx.listener(|app, _, window, cx| app.new_blank_profile(window, cx))),
+            )
+            .child(
                 Button::new("import-profile")
                     .icon(IconName::ArrowDown)
                     .label("Import…")
@@ -93,9 +102,9 @@ fn overview(app: &PromitApp, cx: &mut Context<PromitApp>) -> AnyElement {
                 .text_color(theme.muted_foreground)
                 .child(
                     "A profile switches several devices to chosen presets at once. Devices it \
-                     leaves out keep their lighting. A new profile takes each device's preset \
-                     as shown now; a device whose lighting isn't saved as a preset gets one, \
-                     named after the profile.",
+                     leaves out keep their lighting. A profile from current lighting takes \
+                     each device's preset as shown now; a device whose lighting isn't saved \
+                     as a preset gets one, named after the profile.",
                 ),
         )
         .child(create)
