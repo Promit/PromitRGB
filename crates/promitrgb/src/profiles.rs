@@ -4,6 +4,8 @@
 
 use gpui_kit::*;
 use orgb_proto::DeviceType;
+use std::collections::BTreeSet;
+
 use promitrgb_core::device::{DeviceKey, DeviceRef, category_rank};
 use promitrgb_core::presets::Preset;
 use promitrgb_core::profiles::{Profile, ProfileEntry, Profiles};
@@ -11,6 +13,12 @@ use promitrgb_core::settings::config_dir;
 
 use crate::app::{PromitApp, Section};
 use crate::presets::Renaming;
+
+/// The new-profile dialog: the devices it would include (all connected ones to start).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewProfile {
+    pub include: BTreeSet<DeviceKey>,
+}
 
 /// How one device of a profile stands right now.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -216,14 +224,84 @@ impl PromitApp {
         cx.notify();
     }
 
-    /// Starts making a profile from the lighting shown now: asks for its name first,
-    /// since presets made for it take the same name.
+    /// The devices a profile can be made from now: connected and not paused, in the
+    /// sidebar's order.
+    pub fn profile_candidates(&self) -> Vec<DeviceKey> {
+        self.sidebar_order()
+            .into_iter()
+            .filter(|k| self.store.by_key(k).is_some() && !self.is_paused(k))
+            .collect()
+    }
+
+    /// The preset a device shows unchanged now, as `(id, name)`: what a profile from
+    /// current lighting uses for it. `None` means it would get a new preset.
+    pub fn unchanged_preset(&self, key: &DeviceKey) -> Option<(String, String)> {
+        let state = self.working_state(key)?;
+        let f = self.files.get(key)?;
+        f.lighting
+            .active
+            .as_ref()
+            .and_then(|a| f.lighting.preset(a))
+            .filter(|p| p.mode == state.mode && f.lighting.lighting_for(p) == state.lighting)
+            .map(|p| (p.id.clone(), p.name.clone()))
+    }
+
+    /// Opens the dialog for a profile from the lighting shown now: its name, and which
+    /// devices it includes.
     pub fn start_new_profile(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.section = Section::Profiles;
-        self.selected_profile = None;
+        self.load_profile_device_files();
         self.profile_error = None;
+        self.new_profile = Some(NewProfile {
+            include: self.profile_candidates().into_iter().collect(),
+        });
         let name = self.profiles.next_name();
-        self.begin_rename(Renaming::NewProfile, name, window, cx);
+        self.new_profile_input.update(cx, |s, cx| {
+            s.set_value(name, window, cx);
+            s.focus(window, cx);
+            s.select_all(window, cx);
+        });
+        cx.notify();
+    }
+
+    /// Ticks or unticks a device in the new-profile dialog.
+    pub fn toggle_new_profile_device(&mut self, key: &DeviceKey, cx: &mut Context<Self>) {
+        if let Some(np) = &mut self.new_profile
+            && !np.include.remove(key)
+        {
+            np.include.insert(key.clone());
+        }
+        cx.notify();
+    }
+
+    pub fn cancel_new_profile(&mut self, cx: &mut Context<Self>) {
+        self.new_profile = None;
+        cx.notify();
+    }
+
+    /// Why the dialog's Create can't go ahead now, if it can't.
+    pub fn new_profile_problem(&self, cx: &App) -> Option<String> {
+        let np = self.new_profile.as_ref()?;
+        let name = self.new_profile_input.read(cx).value();
+        if let Err(e) = self.profiles.check_name(name.trim(), None) {
+            return Some(e.to_string());
+        }
+        np.include
+            .is_empty()
+            .then(|| "Pick at least one device".to_string())
+    }
+
+    /// The dialog's Create: makes the profile and closes the dialog.
+    pub fn create_new_profile(&mut self, cx: &mut Context<Self>) {
+        if self.new_profile.is_none() || self.new_profile_problem(cx).is_some() {
+            cx.notify();
+            return;
+        }
+        let Some(np) = self.new_profile.take() else {
+            return;
+        };
+        let name = self.new_profile_input.read(cx).value().trim().to_string();
+        self.section = Section::Profiles;
+        self.create_profile_from_current(&name, &np.include, cx);
     }
 
     /// Makes an empty profile ("Profile N"), shows it and starts renaming it; devices
@@ -243,10 +321,15 @@ impl PromitApp {
         self.begin_rename(Renaming::Profile(id), name, window, cx);
     }
 
-    /// Makes the profile `name` from what every connected device shows now. A device
+    /// Makes the profile `name` from what the devices in `include` show now. A device
     /// showing one of its presets unchanged is included with that preset; any other
     /// gets a new preset of what it shows, named after the profile.
-    pub(crate) fn create_profile_from_current(&mut self, name: &str, cx: &mut Context<Self>) {
+    pub(crate) fn create_profile_from_current(
+        &mut self,
+        name: &str,
+        include: &BTreeSet<DeviceKey>,
+        cx: &mut Context<Self>,
+    ) {
         let name = name.trim().to_string();
         if let Err(e) = self.profiles.check_name(&name, None) {
             self.profile_error = Some(e.to_string());
@@ -254,23 +337,18 @@ impl PromitApp {
             return;
         }
         let keys: Vec<DeviceKey> = self
-            .sidebar_order()
+            .profile_candidates()
             .into_iter()
-            .filter(|k| self.store.by_key(k).is_some() && !self.is_paused(k))
+            .filter(|k| include.contains(k))
             .collect();
         let mut entries = Vec::new();
         for key in keys {
             let Some(state) = self.working_state(&key) else {
                 continue;
             };
+            self.device_file(&key);
+            let unchanged = self.unchanged_preset(&key);
             let f = self.device_file(&key);
-            let unchanged = f
-                .lighting
-                .active
-                .as_ref()
-                .and_then(|a| f.lighting.preset(a))
-                .filter(|p| p.mode == state.mode && f.lighting.lighting_for(p) == state.lighting)
-                .map(|p| (p.id.clone(), p.name.clone()));
             let (preset_id, preset) = match unchanged {
                 Some(p) => p,
                 None => {

@@ -295,24 +295,17 @@ impl PromitApp {
             return;
         };
         let to = self.rename_input.read(cx).value().trim().to_string();
-        match &what {
-            Renaming::NewProfile => {
-                self.create_profile_from_current(&to, cx);
-                return;
-            }
-            Renaming::Profile(id) => {
-                let id = id.clone();
-                self.rename_profile(&id, &to, cx);
-                cx.notify();
-                return;
-            }
-            _ => {}
+        if let Renaming::Profile(id) = &what {
+            let id = id.clone();
+            self.rename_profile(&id, &to, cx);
+            cx.notify();
+            return;
         }
         let Some(key) = self.selected.clone() else {
             return;
         };
         match what {
-            Renaming::NewProfile | Renaming::Profile(_) => {}
+            Renaming::Profile(_) => {}
             Renaming::Preset(from) => {
                 if to != from && self.device_file(&key).lighting.rename_preset(&from, &to) {
                     self.unsaved_files.insert(key.clone());
@@ -343,10 +336,8 @@ impl PromitApp {
 pub enum Renaming {
     Preset(String),
     Group(u32),
-    /// A profile, by its current name.
+    /// A profile, by its id.
     Profile(String),
-    /// The name of a profile about to be made from the current lighting.
-    NewProfile,
 }
 
 fn resolved_is_none_and_not_direct(app: &PromitApp, key: &DeviceKey) -> bool {

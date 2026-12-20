@@ -150,6 +150,12 @@ pub struct PromitApp {
     /// number typed was refused.
     pub zone_size_input: Entity<InputState>,
     _zone_size_input: Subscription,
+    /// Making a profile from current lighting: the devices picked, while the dialog is
+    /// open.
+    pub new_profile: Option<crate::profiles::NewProfile>,
+    /// The dialog's name field.
+    pub new_profile_input: Entity<InputState>,
+    _new_profile_input: Subscription,
     pub zone_size_target: Option<crate::zone_size::ZoneSizeTarget>,
     pub zone_size_error: Option<String>,
     /// The keyboard's geometry last frame, and a drag selection in progress.
@@ -217,6 +223,8 @@ struct WindowParts {
     setting_input_sub: Subscription,
     zone_size_input: Entity<InputState>,
     zone_size_sub: Subscription,
+    new_profile_input: Entity<InputState>,
+    new_profile_sub: Subscription,
     address_input: Entity<InputState>,
     path_input: Entity<InputState>,
 }
@@ -269,6 +277,12 @@ impl WindowParts {
                 app.commit_device_setting(cx);
             }
         });
+        let new_profile_input = cx.new(|cx| InputState::new(window, cx));
+        let new_profile_sub = cx.subscribe(&new_profile_input, |app, _, ev: &InputEvent, cx| {
+            if matches!(ev, InputEvent::PressEnter { .. }) {
+                app.create_new_profile(cx);
+            }
+        });
         let zone_size_input = cx.new(|cx| InputState::new(window, cx));
         let zone_size_sub = cx.subscribe(&zone_size_input, |app, _, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::PressEnter { .. }) {
@@ -313,6 +327,8 @@ impl WindowParts {
             setting_input_sub,
             zone_size_input,
             zone_size_sub,
+            new_profile_input,
+            new_profile_sub,
             address_input,
             path_input,
         }
@@ -373,6 +389,8 @@ impl PromitApp {
             setting_input_sub,
             zone_size_input,
             zone_size_sub,
+            new_profile_input,
+            new_profile_sub,
             address_input,
             path_input,
         } = WindowParts::new(&settings, window, cx);
@@ -412,6 +430,9 @@ impl PromitApp {
             _setting_input: setting_input_sub,
             zone_size_input,
             _zone_size_input: zone_size_sub,
+            new_profile: None,
+            new_profile_input,
+            _new_profile_input: new_profile_sub,
             zone_size_target: None,
             zone_size_error: None,
             board: Default::default(),
@@ -470,6 +491,8 @@ impl PromitApp {
             setting_input_sub,
             zone_size_input,
             zone_size_sub,
+            new_profile_input,
+            new_profile_sub,
             address_input,
             path_input,
         } = WindowParts::new(&self.settings, window, cx);
@@ -487,6 +510,9 @@ impl PromitApp {
         self._setting_input = setting_input_sub;
         self.zone_size_input = zone_size_input;
         self._zone_size_input = zone_size_sub;
+        self.new_profile_input = new_profile_input;
+        self._new_profile_input = new_profile_sub;
+        self.new_profile = None;
         self.address_input = address_input;
         self.path_input = path_input;
         self.picker_synced = None;
@@ -724,6 +750,7 @@ impl Render for PromitApp {
                     ),
             )
             .child(ui::status_bar::render(self, cx))
+            .children(ui::profiles_page::new_profile_dialog(self, cx))
     }
 }
 

@@ -3,9 +3,12 @@
 //! which of its presets the profile applies (or leaving it out).
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, IconName, Sizable as _, h_flex, v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use promitrgb_core::device::DeviceRef;
@@ -25,8 +28,8 @@ pub fn render(app: &PromitApp, cx: &mut Context<PromitApp>) -> AnyElement {
         .and_then(|n| app.profiles.get(n))
         .cloned()
     {
-        Some(p) if app.renaming != Some(Renaming::NewProfile) => profile_page(app, &p, cx),
-        _ => overview(app, cx),
+        Some(p) => profile_page(app, &p, cx),
+        None => overview(app, cx),
     }
 }
 
@@ -42,24 +45,7 @@ fn error_line(app: &PromitApp, cx: &App) -> Option<Div> {
 /// No profile picked: what profiles do, and making one.
 fn overview(app: &PromitApp, cx: &mut Context<PromitApp>) -> AnyElement {
     let theme = cx.theme().clone();
-    let naming = app.renaming == Some(Renaming::NewProfile);
-    let create = if naming {
-        h_flex()
-            .gap_2()
-            .items_center()
-            .child(div().text_sm().child("Name"))
-            .child(
-                div()
-                    .w(size::PRESET_RENAME)
-                    .child(Input::new(&app.rename_input).small()),
-            )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child("Enter to create"),
-            )
-    } else {
+    let create = {
         h_flex()
             .gap_1()
             .child(
@@ -109,7 +95,7 @@ fn overview(app: &PromitApp, cx: &mut Context<PromitApp>) -> AnyElement {
         )
         .child(create)
         .children(error_line(app, cx))
-        .when(!naming && app.profiles.is_empty(), |p| {
+        .when(app.profiles.is_empty(), |p| {
             p.child(
                 div()
                     .text_sm()
@@ -296,4 +282,135 @@ fn device_row(
                 ),
         )
         .child(picker)
+}
+
+/// The new-profile dialog, over the whole window while it's open: the profile's name,
+/// and a tick for each connected device saying which preset it would use.
+pub fn new_profile_dialog(app: &PromitApp, cx: &mut Context<PromitApp>) -> Option<AnyElement> {
+    let np = app.new_profile.as_ref()?;
+    let theme = cx.theme().clone();
+    let this = cx.entity().downgrade();
+    let mut rows = v_flex().gap_1();
+    for key in app.profile_candidates() {
+        let checked = np.include.contains(&key);
+        let note = match app.unchanged_preset(&key) {
+            Some((_, name)) => format!("Preset: {name}"),
+            None => "New preset".to_string(),
+        };
+        let device_icon = app
+            .device_type_of(&key)
+            .map_or("icons/cpu.svg", super::side_panel::device_icon);
+        let (k, this) = (key.clone(), this.clone());
+        rows = rows.child(
+            h_flex()
+                .gap_3()
+                .items_center()
+                .h(size::ROW_HEIGHT)
+                .child(
+                    Checkbox::new(SharedString::from(format!("new-profile-{}", key.id())))
+                        .checked(checked)
+                        .on_click(move |_, _, cx| {
+                            this.update(cx, |app, cx| app.toggle_new_profile_device(&k, cx))
+                                .ok();
+                        }),
+                )
+                .child(
+                    icon(device_icon)
+                        .size_4()
+                        .text_color(theme.muted_foreground),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_sm()
+                        .child(key.name.clone()),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.muted_foreground)
+                        .child(note),
+                ),
+        );
+    }
+    let problem = app.new_profile_problem(cx);
+    let panel = v_flex()
+        .w(px(560.))
+        .max_w_full()
+        .gap_3()
+        .p_5()
+        .rounded_lg()
+        .border_1()
+        .border_color(theme.border)
+        .bg(theme.popover)
+        .text_color(theme.popover_foreground)
+        .shadow_lg()
+        .child(
+            div()
+                .text_lg()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child("New profile from current lighting"),
+        )
+        .child(
+            h_flex()
+                .gap_3()
+                .items_center()
+                .child(div().text_sm().child("Name"))
+                .child(
+                    div()
+                        .flex_1()
+                        .child(Input::new(&app.new_profile_input).small()),
+                ),
+        )
+        .child(heading("Devices", cx))
+        .child(div().text_sm().text_color(theme.muted_foreground).child(
+            "Each ticked device is included with the preset it shows now. One whose \
+                     lighting isn't saved as a preset gets a new one, named after the profile.",
+        ))
+        .child(rows)
+        .children(
+            problem
+                .clone()
+                .map(|p| div().text_sm().text_color(theme.danger).child(p)),
+        )
+        .child(
+            h_flex()
+                .gap_2()
+                .justify_end()
+                .child(
+                    Button::new("new-profile-cancel")
+                        .label("Cancel")
+                        .ghost()
+                        .small()
+                        .on_click(cx.listener(|app, _, _, cx| app.cancel_new_profile(cx))),
+                )
+                .child(
+                    Button::new("new-profile-create")
+                        .label("Create")
+                        .primary()
+                        .small()
+                        .disabled(problem.is_some())
+                        .on_click(cx.listener(|app, _, _, cx| app.create_new_profile(cx))),
+                ),
+        );
+    Some(
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(theme.overlay)
+            // Nothing under the dialog takes clicks or scrolls while it's open.
+            .occlude()
+            .on_key_down(cx.listener(|app, ev: &KeyDownEvent, _, cx| {
+                if ev.keystroke.key == "escape" {
+                    app.cancel_new_profile(cx);
+                }
+            }))
+            .child(panel)
+            .into_any_element(),
+    )
 }
