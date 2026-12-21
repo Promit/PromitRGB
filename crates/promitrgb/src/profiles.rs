@@ -4,7 +4,7 @@
 
 use gpui_kit::*;
 use orgb_proto::DeviceType;
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 use promitrgb_core::device::{DeviceKey, DeviceRef, category_rank};
 use promitrgb_core::presets::Preset;
@@ -14,10 +14,20 @@ use promitrgb_core::settings::config_dir;
 use crate::app::{PromitApp, Section};
 use crate::presets::Renaming;
 
-/// The new-profile dialog: the devices it would include (all connected ones to start).
+/// What a device should use in a draft profile being created.
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DraftChoice {
+    /// Save the device's current lighting as a new preset (named after the profile).
+    CurrentLighting,
+    /// Use an existing preset `(id, name)`.
+    Preset(String, String),
+}
+
+/// A profile being created on the Profiles page, before anything is saved.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct NewProfile {
-    pub include: BTreeSet<DeviceKey>,
+    /// Choices per device; a device absent here is "Not included".
+    pub choices: BTreeMap<DeviceKey, DraftChoice>,
 }
 
 /// How one device of a profile stands right now.
@@ -69,6 +79,7 @@ impl PromitApp {
 
     /// Shows the profile with the id `id` on the Profiles page.
     pub fn select_profile(&mut self, id: Option<String>, cx: &mut Context<Self>) {
+        self.new_profile = None;
         self.selected_profile = id;
         self.profile_error = None;
         self.section = Section::Profiles;
@@ -246,14 +257,30 @@ impl PromitApp {
             .map(|p| (p.id.clone(), p.name.clone()))
     }
 
-    /// Opens the dialog for a profile from the lighting shown now: its name, and which
-    /// devices it includes.
-    pub fn start_new_profile(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Opens the draft profile page: `from_current` pre-fills every connected device
+    /// with its unchanged active preset (or a new preset from its current lighting);
+    /// otherwise every device starts as "Not included".
+    pub fn start_new_profile(
+        &mut self,
+        from_current: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.load_profile_device_files();
+        self.selected_profile = None;
         self.profile_error = None;
-        self.new_profile = Some(NewProfile {
-            include: self.profile_candidates().into_iter().collect(),
-        });
+        self.section = Section::Profiles;
+        let mut choices = BTreeMap::new();
+        if from_current {
+            for key in self.profile_candidates() {
+                let choice = match self.unchanged_preset(&key) {
+                    Some((id, name)) => DraftChoice::Preset(id, name),
+                    None => DraftChoice::CurrentLighting,
+                };
+                choices.insert(key, choice);
+            }
+        }
+        self.new_profile = Some(NewProfile { choices });
         let name = self.profiles.next_name();
         self.new_profile_input.update(cx, |s, cx| {
             s.set_value(name, window, cx);
@@ -263,12 +290,22 @@ impl PromitApp {
         cx.notify();
     }
 
-    /// Ticks or unticks a device in the new-profile dialog.
-    pub fn toggle_new_profile_device(&mut self, key: &DeviceKey, cx: &mut Context<Self>) {
-        if let Some(np) = &mut self.new_profile
-            && !np.include.remove(key)
-        {
-            np.include.insert(key.clone());
+    /// Sets what a device should use in the draft profile (`None` leaves it out).
+    pub fn set_new_profile_choice(
+        &mut self,
+        key: &DeviceKey,
+        choice: Option<DraftChoice>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(np) = &mut self.new_profile {
+            match choice {
+                Some(c) => {
+                    np.choices.insert(key.clone(), c);
+                }
+                None => {
+                    np.choices.remove(key);
+                }
+            }
         }
         cx.notify();
     }
@@ -278,19 +315,28 @@ impl PromitApp {
         cx.notify();
     }
 
-    /// Why the dialog's Create can't go ahead now, if it can't.
+    /// Why the draft's Create can't go ahead now, if it can't.
     pub fn new_profile_problem(&self, cx: &App) -> Option<String> {
-        let np = self.new_profile.as_ref()?;
+        let _ = self.new_profile.as_ref()?;
         let name = self.new_profile_input.read(cx).value();
-        if let Err(e) = self.profiles.check_name(name.trim(), None) {
-            return Some(e.to_string());
-        }
-        np.include
-            .is_empty()
-            .then(|| "Pick at least one device".to_string())
+        self.profiles
+            .check_name(name.trim(), None)
+            .err()
+            .map(|e| e.to_string())
     }
 
-    /// The dialog's Create: makes the profile and closes the dialog.
+    /// What a new preset for `key` will be called if saved under `profile_name`.
+    pub fn draft_preset_name(&self, key: &DeviceKey, profile_name: &str) -> String {
+        let taken = |n: &str| {
+            self.files
+                .get(key)
+                .is_some_and(|f| f.lighting.preset(n).is_some())
+        };
+        free_preset_name(profile_name.trim(), taken)
+    }
+
+    /// Commits the draft profile: creates any needed presets from current lighting, saves
+    /// the profile, and opens it.
     pub fn create_new_profile(&mut self, cx: &mut Context<Self>) {
         if self.new_profile.is_none() || self.new_profile_problem(cx).is_some() {
             cx.notify();
@@ -301,64 +347,40 @@ impl PromitApp {
         };
         let name = self.new_profile_input.read(cx).value().trim().to_string();
         self.section = Section::Profiles;
-        self.create_profile_from_current(&name, &np.include, cx);
-    }
-
-    /// Makes an empty profile ("Profile N"), shows it and starts renaming it; devices
-    /// are then added one by one from its page.
-    pub fn new_blank_profile(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let profile = Profile::new(&self.profiles.next_name());
-        let (id, name) = (profile.id.clone(), profile.name.clone());
-        if let Err(e) = self.profiles.add(profile) {
-            self.profile_error = Some(format!("Couldn't save the profile: {e}"));
-            cx.notify();
-            return;
-        }
-        self.section = Section::Profiles;
-        self.selected_profile = Some(id.clone());
-        self.profile_error = None;
-        self.profiles_changed(cx);
-        self.begin_rename(Renaming::Profile(id), name, window, cx);
-    }
-
-    /// Makes the profile `name` from what the devices in `include` show now. A device
-    /// showing one of its presets unchanged is included with that preset; any other
-    /// gets a new preset of what it shows, named after the profile.
-    pub(crate) fn create_profile_from_current(
-        &mut self,
-        name: &str,
-        include: &BTreeSet<DeviceKey>,
-        cx: &mut Context<Self>,
-    ) {
-        let name = name.trim().to_string();
-        if let Err(e) = self.profiles.check_name(&name, None) {
-            self.profile_error = Some(e.to_string());
-            cx.notify();
-            return;
-        }
-        let keys: Vec<DeviceKey> = self
-            .profile_candidates()
-            .into_iter()
-            .filter(|k| include.contains(k))
-            .collect();
         let mut entries = Vec::new();
-        for key in keys {
-            let Some(state) = self.working_state(&key) else {
+        for key in self.profile_candidates() {
+            let Some(choice) = np.choices.get(&key) else {
                 continue;
             };
-            self.device_file(&key);
-            let unchanged = self.unchanged_preset(&key);
-            let f = self.device_file(&key);
-            let (preset_id, preset) = match unchanged {
-                Some(p) => p,
-                None => {
-                    let preset = free_preset_name(&name, |n| f.lighting.preset(n).is_some());
-                    f.lighting.save_preset(&preset, state);
-                    let id = f.lighting.preset(&preset).map(|p| p.id.clone());
-                    (id.expect("the preset was just saved"), preset)
+            let (preset_id, preset) = match choice {
+                DraftChoice::Preset(id, _) => {
+                    let f = self.device_file(&key);
+                    let Some(p) = f.lighting.preset_by_id(id) else {
+                        continue;
+                    };
+                    (p.id.clone(), p.name.clone())
+                }
+                DraftChoice::CurrentLighting => {
+                    let Some(state) = self.working_state(&key) else {
+                        continue;
+                    };
+                    self.device_file(&key);
+                    let unchanged = self.unchanged_preset(&key);
+                    let f = self.device_file(&key);
+                    let res = match unchanged {
+                        Some(p) => p,
+                        None => {
+                            let preset =
+                                free_preset_name(&name, |n| f.lighting.preset(n).is_some());
+                            f.lighting.save_preset(&preset, state);
+                            let id = f.lighting.preset(&preset).map(|p| p.id.clone());
+                            (id.expect("the preset was just saved"), preset)
+                        }
+                    };
+                    self.note_working_state_for(&key);
+                    res
                 }
             };
-            self.note_working_state_for(&key);
             entries.push(ProfileEntry {
                 device: key.to_ref(),
                 preset_id,

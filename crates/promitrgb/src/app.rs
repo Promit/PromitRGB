@@ -278,11 +278,12 @@ impl WindowParts {
             }
         });
         let new_profile_input = cx.new(|cx| InputState::new(window, cx));
-        let new_profile_sub = cx.subscribe(&new_profile_input, |app, _, ev: &InputEvent, cx| {
-            if matches!(ev, InputEvent::PressEnter { .. }) {
-                app.create_new_profile(cx);
-            }
-        });
+        let new_profile_sub =
+            cx.subscribe(&new_profile_input, |app, _, ev: &InputEvent, cx| match ev {
+                InputEvent::PressEnter { .. } => app.create_new_profile(cx),
+                InputEvent::Change => cx.notify(),
+                _ => {}
+            });
         let zone_size_input = cx.new(|cx| InputState::new(window, cx));
         let zone_size_sub = cx.subscribe(&zone_size_input, |app, _, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::PressEnter { .. }) {
@@ -647,6 +648,7 @@ impl PromitApp {
             self.sign_in_error = None;
         }
         if s == Section::Profiles {
+            self.new_profile = None;
             self.selected_profile = None;
             self.profile_error = None;
             self.load_profile_device_files();
@@ -750,7 +752,6 @@ impl Render for PromitApp {
                     ),
             )
             .child(ui::status_bar::render(self, cx))
-            .children(ui::profiles_page::new_profile_dialog(self, cx))
     }
 }
 

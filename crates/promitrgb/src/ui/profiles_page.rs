@@ -3,7 +3,6 @@
 //! which of its presets the profile applies (or leaving it out).
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{
@@ -11,7 +10,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use promitrgb_core::device::DeviceRef;
+use promitrgb_core::device::{DeviceKey, DeviceRef};
 use promitrgb_core::profiles::Profile;
 
 use super::page::page;
@@ -19,9 +18,12 @@ use super::style::size;
 use super::widgets::{heading, icon};
 use crate::app::PromitApp;
 use crate::presets::Renaming;
-use crate::profiles::EntryState;
+use crate::profiles::{DraftChoice, EntryState, NewProfile};
 
 pub fn render(app: &PromitApp, cx: &mut Context<PromitApp>) -> AnyElement {
+    if let Some(np) = app.new_profile.clone() {
+        return draft_profile_page(app, &np, cx);
+    }
     match app
         .selected_profile
         .as_deref()
@@ -53,7 +55,9 @@ fn overview(app: &PromitApp, cx: &mut Context<PromitApp>) -> AnyElement {
                     .label("New profile from current lighting")
                     .primary()
                     .small()
-                    .on_click(cx.listener(|app, _, window, cx| app.start_new_profile(window, cx))),
+                    .on_click(
+                        cx.listener(|app, _, window, cx| app.start_new_profile(true, window, cx)),
+                    ),
             )
             .child(
                 Button::new("blank-profile")
@@ -61,8 +65,10 @@ fn overview(app: &PromitApp, cx: &mut Context<PromitApp>) -> AnyElement {
                     .label("New blank profile")
                     .ghost()
                     .small()
-                    .tooltip("Make an empty profile, then pick each device's preset")
-                    .on_click(cx.listener(|app, _, window, cx| app.new_blank_profile(window, cx))),
+                    .tooltip("Start an empty profile, then pick each device's preset")
+                    .on_click(
+                        cx.listener(|app, _, window, cx| app.start_new_profile(false, window, cx)),
+                    ),
             )
             .child(
                 Button::new("import-profile")
@@ -284,133 +290,201 @@ fn device_row(
         .child(picker)
 }
 
-/// The new-profile dialog, over the whole window while it's open: the profile's name,
-/// and a tick for each connected device saying which preset it would use.
-pub fn new_profile_dialog(app: &PromitApp, cx: &mut Context<PromitApp>) -> Option<AnyElement> {
-    let np = app.new_profile.as_ref()?;
+/// A draft profile being created on the Profiles page: editable name, Create / Cancel,
+/// and per-device preset dropdowns (including "Current lighting (new preset)"). Nothing
+/// is written to disk until Create is clicked.
+fn draft_profile_page(app: &PromitApp, np: &NewProfile, cx: &mut Context<PromitApp>) -> AnyElement {
     let theme = cx.theme().clone();
-    let this = cx.entity().downgrade();
-    let mut rows = v_flex().gap_1();
-    for key in app.profile_candidates() {
-        let checked = np.include.contains(&key);
-        let note = match app.unchanged_preset(&key) {
-            Some((_, name)) => format!("Preset: {name}"),
-            None => "New preset".to_string(),
-        };
-        let device_icon = app
-            .device_type_of(&key)
-            .map_or("icons/cpu.svg", super::side_panel::device_icon);
-        let (k, this) = (key.clone(), this.clone());
-        rows = rows.child(
-            h_flex()
-                .gap_3()
-                .items_center()
-                .h(size::ROW_HEIGHT)
-                .child(
-                    Checkbox::new(SharedString::from(format!("new-profile-{}", key.id())))
-                        .checked(checked)
-                        .on_click(move |_, _, cx| {
-                            this.update(cx, |app, cx| app.toggle_new_profile_device(&k, cx))
-                                .ok();
-                        }),
-                )
-                .child(
-                    icon(device_icon)
-                        .size_4()
-                        .text_color(theme.muted_foreground),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .text_sm()
-                        .child(key.name.clone()),
-                )
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(theme.muted_foreground)
-                        .child(note),
-                ),
-        );
-    }
+    let draft_name = app.new_profile_input.read(cx).value().to_string();
     let problem = app.new_profile_problem(cx);
-    let panel = v_flex()
-        .w(px(560.))
-        .max_w_full()
-        .gap_3()
-        .p_5()
-        .rounded_lg()
-        .border_1()
-        .border_color(theme.border)
-        .bg(theme.popover)
-        .text_color(theme.popover_foreground)
-        .shadow_lg()
+    let actions = h_flex()
+        .gap_1()
+        .items_center()
         .child(
-            div()
-                .text_lg()
-                .font_weight(FontWeight::SEMIBOLD)
-                .child("New profile from current lighting"),
+            Button::new("new-profile-create")
+                .label("Create")
+                .primary()
+                .small()
+                .disabled(problem.is_some())
+                .on_click(cx.listener(|app, _, _, cx| app.create_new_profile(cx))),
         )
+        .child(
+            Button::new("new-profile-cancel")
+                .label("Cancel")
+                .ghost()
+                .small()
+                .on_click(cx.listener(|app, _, _, cx| app.cancel_new_profile(cx))),
+        );
+
+    let candidates = app.profile_candidates();
+    let mut rows = v_flex().gap_1();
+    for key in &candidates {
+        rows = rows.child(draft_device_row(app, np, key, &draft_name, cx));
+    }
+
+    page()
+        .on_key_down(cx.listener(|app, ev: &KeyDownEvent, _, cx| {
+            if ev.keystroke.key == "escape" {
+                app.cancel_new_profile(cx);
+            }
+        }))
         .child(
             h_flex()
                 .gap_3()
                 .items_center()
-                .child(div().text_sm().child("Name"))
+                .flex_wrap()
                 .child(
                     div()
-                        .flex_1()
+                        .w(size::PRESET_RENAME)
                         .child(Input::new(&app.new_profile_input).small()),
-                ),
+                )
+                .child(actions),
         )
-        .child(heading("Devices", cx))
-        .child(div().text_sm().text_color(theme.muted_foreground).child(
-            "Each ticked device is included with the preset it shows now. One whose \
-                     lighting isn't saved as a preset gets a new one, named after the profile.",
-        ))
-        .child(rows)
         .children(
             problem
                 .clone()
                 .map(|p| div().text_sm().text_color(theme.danger).child(p)),
         )
+        .children(error_line(app, cx))
         .child(
-            h_flex()
-                .gap_2()
-                .justify_end()
-                .child(
-                    Button::new("new-profile-cancel")
-                        .label("Cancel")
-                        .ghost()
-                        .small()
-                        .on_click(cx.listener(|app, _, _, cx| app.cancel_new_profile(cx))),
-                )
-                .child(
-                    Button::new("new-profile-create")
-                        .label("Create")
-                        .primary()
-                        .small()
-                        .disabled(problem.is_some())
-                        .on_click(cx.listener(|app, _, _, cx| app.create_new_profile(cx))),
+            v_flex()
+                .gap(size::SMALL_GAP)
+                .child(heading("Devices", cx))
+                .child(div().text_xs().text_color(theme.muted_foreground).child(
+                    "Pick each device's preset, save its current lighting as a new \
+                             preset, or leave it out.",
+                ))
+                .when(candidates.is_empty(), |v| {
+                    v.child(
+                        div()
+                            .text_sm()
+                            .text_color(theme.muted_foreground)
+                            .child("No connected devices."),
+                    )
+                })
+                .child(rows),
+        )
+        .into_any_element()
+}
+
+/// One device row on the draft profile page: icon, name, optional note showing the preset
+/// that will be created, and a dropdown with Not included / Current lighting / saved presets.
+fn draft_device_row(
+    app: &PromitApp,
+    np: &NewProfile,
+    key: &DeviceKey,
+    draft_name: &str,
+    cx: &mut Context<PromitApp>,
+) -> impl IntoElement {
+    let theme = cx.theme().clone();
+    let choice = np.choices.get(key).cloned();
+    let dev_ref = key.to_ref();
+    let presets = app.preset_choices(&dev_ref);
+    let can_capture_new = app.unchanged_preset(key).is_none();
+    let note = match &choice {
+        Some(DraftChoice::CurrentLighting) => {
+            if draft_name.trim().is_empty() {
+                Some("Will save a new preset".to_string())
+            } else {
+                Some(format!(
+                    "Will save preset \"{}\"",
+                    app.draft_preset_name(key, draft_name)
+                ))
+            }
+        }
+        None if presets.is_empty() && !can_capture_new => Some("No presets yet".to_string()),
+        _ => None,
+    };
+    let label = match &choice {
+        None => "Not included".to_string(),
+        Some(DraftChoice::CurrentLighting) => "Current lighting (new preset)".to_string(),
+        Some(DraftChoice::Preset(id, saved_name)) => presets
+            .iter()
+            .find(|(pid, _)| pid == id)
+            .map_or_else(|| saved_name.clone(), |(_, n)| n.clone()),
+    };
+    let device_icon = app
+        .device_type_of(key)
+        .map_or("icons/cpu.svg", super::side_panel::device_icon);
+    let this = cx.entity().downgrade();
+    let (k, current) = (key.clone(), choice.clone());
+    let picker = Button::new(SharedString::from(format!("draft-preset-{}", key.id())))
+        .label(label)
+        .dropdown_caret(true)
+        .small()
+        .outline()
+        .when(choice.is_none(), |b| b.ghost())
+        .dropdown_menu(move |mut menu, _, _| {
+            let (k2, this2) = (k.clone(), this.clone());
+            menu = menu.item(
+                PopupMenuItem::new("Not included")
+                    .checked(current.is_none())
+                    .on_click(move |_, _, cx| {
+                        this2
+                            .update(cx, |app, cx| app.set_new_profile_choice(&k2, None, cx))
+                            .ok();
+                    }),
+            );
+            if can_capture_new {
+                let (k2, this2) = (k.clone(), this.clone());
+                menu = menu.item(
+                    PopupMenuItem::new("Current lighting (new preset)")
+                        .checked(matches!(current, Some(DraftChoice::CurrentLighting)))
+                        .on_click(move |_, _, cx| {
+                            this2
+                                .update(cx, |app, cx| {
+                                    app.set_new_profile_choice(
+                                        &k2,
+                                        Some(DraftChoice::CurrentLighting),
+                                        cx,
+                                    )
+                                })
+                                .ok();
+                        }),
+                );
+            }
+            if !presets.is_empty() {
+                menu = menu.separator();
+            }
+            for (id, name) in &presets {
+                let checked = matches!(
+                    &current,
+                    Some(DraftChoice::Preset(cid, _)) if cid == id
+                );
+                let (k2, this2, pick) = (
+                    k.clone(),
+                    this.clone(),
+                    DraftChoice::Preset(id.clone(), name.clone()),
+                );
+                menu = menu.item(PopupMenuItem::new(name.clone()).checked(checked).on_click(
+                    move |_, _, cx| {
+                        this2
+                            .update(cx, |app, cx| {
+                                app.set_new_profile_choice(&k2, Some(pick.clone()), cx)
+                            })
+                            .ok();
+                    },
+                ));
+            }
+            menu
+        });
+    h_flex()
+        .gap_3()
+        .items_center()
+        .min_h(size::ROW_HEIGHT)
+        .child(
+            icon(device_icon)
+                .size_4()
+                .text_color(theme.muted_foreground),
+        )
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(div().text_sm().truncate().child(key.name.clone()))
+                .children(
+                    note.map(|n| div().text_xs().text_color(theme.muted_foreground).child(n)),
                 ),
-        );
-    Some(
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(theme.overlay)
-            // Nothing under the dialog takes clicks or scrolls while it's open.
-            .occlude()
-            .on_key_down(cx.listener(|app, ev: &KeyDownEvent, _, cx| {
-                if ev.keystroke.key == "escape" {
-                    app.cancel_new_profile(cx);
-                }
-            }))
-            .child(panel)
-            .into_any_element(),
-    )
+        )
+        .child(picker)
 }
