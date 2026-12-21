@@ -21,7 +21,7 @@ jobs:
     name: Windows bundle
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
       - name: Tag matches Cargo.toml
@@ -32,26 +32,39 @@ jobs:
           if ("v$($Matches[1])" -ne "${{ github.ref_name }}") {
             throw "tag ${{ github.ref_name }} doesn't match Cargo.toml version $($Matches[1])"
           }
+      - name: OpenRGB submodule commit
+        id: openrgb-rev
+        shell: pwsh
+        run: echo "sha=$((git rev-parse HEAD:openrgb).Trim())" >> $env:GITHUB_OUTPUT
+      - name: Cache openrgb-server
+        id: openrgb-cache
+        uses: actions/cache@v6
+        with:
+          path: openrgb/release-server
+          key: openrgb-server-${{ runner.os }}-6.8.3-${{ steps.openrgb-rev.outputs.sha }}-${{ hashFiles('scripts/build.ps1') }}
       - uses: jurplel/install-qt-action@v4
+        if: steps.openrgb-cache.outputs.cache-hit != 'true'
         with:
           version: "6.8.3"
           arch: win64_msvc2022_64
           cache: true
       - name: Install jom (parallel make for MSVC)
+        if: steps.openrgb-cache.outputs.cache-hit != 'true'
         run: choco install jom -y --no-progress
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: windows-bundle
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny,cargo-about
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: windows-bundle
+          cache-bin: false
       - name: Build, check and package
         shell: pwsh
-        run: scripts/build.ps1 -Check -Package
-      - uses: softprops/action-gh-release@v2
+        run: scripts/build.ps1 -Check -Package -SkipOpenRGB:('${{ steps.openrgb-cache.outputs.cache-hit }}' -eq 'true')
+      - uses: softprops/action-gh-release@v3
         with:
           draft: true
           files: dist/*.zip

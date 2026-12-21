@@ -169,12 +169,12 @@ if ($OnWindows) {
 
 # ---- 3. PromitRGB ----
 
+[string[]]$profileArgs = if ($CargoProfile -eq "release") { @("--release") } else { @() }
+
 Step "Building PromitRGB ($CargoProfile)"
 Push-Location $Root
 try {
-  $cargoArgs = @("build", "-p", "promitrgb")
-  if ($CargoProfile -eq "release") { $cargoArgs += "--release" }
-  Invoke-Native cargo $cargoArgs
+  Invoke-Native cargo (@("build", "-p", "promitrgb") + $profileArgs)
 } finally { Pop-Location }
 
 # ---- 4. checks ----
@@ -184,10 +184,10 @@ if ($Check) {
   try {
     Step "Checking formatting"
     Invoke-Native cargo @("fmt", "--all", "--check")
-    Step "Linting"
-    Invoke-Native cargo @("clippy", "--workspace", "--all-features", "--all-targets", "--", "-D", "warnings")
-    Step "Testing"
-    Invoke-Native cargo @("test", "--workspace", "--all-features")
+    Step "Linting ($CargoProfile)"
+    Invoke-Native cargo (@("clippy", "--workspace", "--all-features", "--all-targets") + $profileArgs + @("--", "-D", "warnings"))
+    Step "Testing ($CargoProfile)"
+    Invoke-Native cargo (@("test", "--workspace", "--all-features") + $profileArgs)
     if (Get-Command cargo-deny -ErrorAction SilentlyContinue) {
       Step "Checking licences"
       Invoke-Native cargo @("deny", "check", "licenses", "bans", "sources")
