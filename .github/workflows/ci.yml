@@ -7,7 +7,19 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "AGENTS.md"
+      - ".agents/**"
+      - "README.md"
+      - "docs/architecture.md"
+      - "docs/protocol-notes.md"
   pull_request:
+    paths-ignore:
+      - "AGENTS.md"
+      - ".agents/**"
+      - "README.md"
+      - "docs/architecture.md"
+      - "docs/protocol-notes.md"
   workflow_dispatch:
 
 concurrency:
@@ -33,14 +45,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: cargo-windows-v2-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-windows-v2-
+      - uses: Swatinem/rust-cache@v2
       - name: Build, lint and test
         shell: pwsh
         run: scripts/build.ps1 -SkipOpenRGB -Check -CargoProfile debug
@@ -65,14 +70,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: cargo-linux-v2-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-linux-v2-
+      - uses: Swatinem/rust-cache@v2
       - name: Build, lint and test
         shell: pwsh
         run: scripts/build.ps1 -Check -CargoProfile debug
@@ -105,14 +103,7 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-about
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: cargo-bundle-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-bundle-
+      - uses: Swatinem/rust-cache@v2
       - name: Build and package
         shell: pwsh
         run: scripts/build.ps1 -Package
