@@ -43,6 +43,8 @@ jobs:
         with:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: windows-bundle
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny,cargo-about

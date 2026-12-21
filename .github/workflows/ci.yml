@@ -104,6 +104,8 @@ jobs:
         with:
           tool: cargo-about
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: windows-bundle
       - name: Build and package
         shell: pwsh
         run: scripts/build.ps1 -Package
