@@ -11,7 +11,7 @@ PromitRGB is primarily written by AI (Anthropic's Claude), directed and reviewed
 
 ## Status
 
-Early development. See [PROGRESS.md](PROGRESS.md) for what works today.
+Early development.
 
 ## Requirements
 
