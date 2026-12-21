@@ -19,7 +19,7 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
     let empty = promitrgb_core::presets::DeviceLighting::default();
     let dl = file.map(|f| &f.lighting).unwrap_or(&empty);
     let active = dl.active.clone();
-    let modified = dl.is_modified();
+    let modified = app.is_device_preset_modified(&d.key);
 
     let mut row = h_flex().gap_1().items_center().flex_wrap().child(
         div()
@@ -36,6 +36,11 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
         row = row.child(
             div()
                 .w(size::PRESET_RENAME)
+                .on_key_down(cx.listener(|app, ev: &KeyDownEvent, window, cx| {
+                    if ev.keystroke.key == "escape" {
+                        app.on_escape(window, cx);
+                    }
+                }))
                 .child(Input::new(&app.rename_input).small()),
         );
     } else {
@@ -58,7 +63,7 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
                 .outline()
                 .disabled(dl.presets.is_empty())
                 .tooltip(if modified {
-                    "Switch preset. The dot means the lighting has changed since this preset was saved"
+                    "Switch preset. The dot means this device has changed since this preset was saved"
                 } else {
                     "Switch preset"
                 })
@@ -86,7 +91,7 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
                 .label("Save")
                 .small()
                 .ghost()
-                .tooltip("Save the current lighting into this preset")
+                .tooltip("Save the current state into this preset")
                 .disabled(active.is_none() || !modified)
                 .on_click(cx.listener(|app, _, _, cx| app.save_preset(cx))),
         )
@@ -96,7 +101,7 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
                 .label("New")
                 .small()
                 .ghost()
-                .tooltip("Save the current lighting as a new preset")
+                .tooltip("Save the current state as a new preset")
                 .on_click(cx.listener(|app, _, window, cx| app.new_preset(window, cx))),
         )
         .when_some(active.clone().filter(|_| modified), |r, name| {
@@ -131,7 +136,9 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
                     .label("Delete")
                     .small()
                     .ghost()
-                    .tooltip(format!("Delete \"{name}\" (the current lighting stays)"))
+                    .tooltip(format!(
+                        "Delete \"{name}\" (current lighting and settings stay)"
+                    ))
                     .on_click(cx.listener(move |app, _, window, cx| {
                         app.confirm_delete_preset(name.clone(), window, cx)
                     })),
@@ -144,7 +151,7 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
                 .label("Export…")
                 .small()
                 .ghost()
-                .tooltip("Save the current lighting to a file, to share or keep")
+                .tooltip("Save the current preset to a file, to share or keep")
                 .on_click(cx.listener(|app, _, window, cx| app.export_preset(window, cx))),
         )
         .child(

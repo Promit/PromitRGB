@@ -106,6 +106,11 @@ fn control(app: &PromitApp, i: usize, s: &Setting, cx: &mut Context<PromitApp>) 
             let value = if app.editing_setting(&s.key) {
                 div()
                     .w(px(90.))
+                    .on_key_down(cx.listener(|app, ev: &KeyDownEvent, window, cx| {
+                        if ev.keystroke.key == "escape" {
+                            app.on_escape(window, cx);
+                        }
+                    }))
                     .child(Input::new(&app.setting_input).small())
                     .into_any_element()
             } else {

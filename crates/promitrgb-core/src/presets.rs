@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use orgb_proto::Mode;
 use serde::{Deserialize, Serialize};
 
+use crate::device_settings::SettingValue;
 use crate::edit::Lighting;
 
 /// A group as the device knows it: name and keys.
@@ -52,10 +53,15 @@ impl ModeSnapshot {
         }
     }
 
-    /// Finds this mode among a device's modes and returns its index and the mode with
-    /// the snapshot's settings, kept within what the device reports now.
+    /// Finds this mode among a device's modes (exact match first, then ignoring case)
+    /// and returns its index and the mode with the snapshot's settings, kept within
+    /// what the device reports now.
     pub fn resolve(&self, modes: &[Mode]) -> Option<(usize, Mode)> {
-        let idx = modes.iter().position(|m| m.name == self.name)?;
+        let idx = modes.iter().position(|m| m.name == self.name).or_else(|| {
+            modes
+                .iter()
+                .position(|m| m.name.eq_ignore_ascii_case(&self.name))
+        })?;
         let mut m = modes[idx].clone();
         let within = |v: u32, a: u32, b: u32| v.clamp(a.min(b), a.max(b));
         m.speed = within(self.speed, m.speed_min, m.speed_max);
@@ -86,6 +92,10 @@ pub struct Preset {
     /// The layer stack. Group key lists here are only a fallback: the device's
     /// [`GroupDef`]s decide membership.
     pub lighting: Lighting,
+    /// The device's own settings (DPI, polling rate and the like), by driver key.
+    /// Empty when the device has none or the preset predates settings support.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub settings: BTreeMap<String, SettingValue>,
 }
 
 /// Everything about a device's lighting that PromitRGB keeps between runs.
@@ -222,7 +232,11 @@ impl DeviceLighting {
             &self.current,
             self.active.as_deref().and_then(|n| self.preset(n)),
         ) {
-            (Some(cur), Some(p)) => cur.mode != p.mode || cur.lighting != self.lighting_for(p),
+            (Some(cur), Some(p)) => {
+                cur.mode != p.mode
+                    || cur.lighting != self.lighting_for(p)
+                    || cur.settings != p.settings
+            }
             _ => false,
         }
     }

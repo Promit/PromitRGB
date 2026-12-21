@@ -5,6 +5,7 @@
 //! notifications; reconnects when the connection drops. A server it launched is stopped
 //! when the backend shuts down.
 
+use std::collections::HashMap;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
@@ -14,8 +15,8 @@ use orgb_proto::{
 };
 
 use crate::backend::{
-    BackendEvent, BackendHandle, Command, ConnectionStatus, NO_DEVICE_PAUSE, PauseError,
-    drivers_from_settings, next_batch,
+    BackendEvent, BackendHandle, Command, ConnectionStatus, MIN_WRITE_INTERVAL, NO_DEVICE_PAUSE,
+    PauseError, drivers_from_settings, next_batch,
 };
 use crate::device::{Device, DeviceKey};
 use crate::server::{self, LaunchedServer, WaitError};
@@ -59,6 +60,9 @@ struct Worker {
     launched: Option<LaunchedServer>,
     /// Devices to keep excluded on the server, kept in step with the UI's paused list.
     paused: Vec<DeviceKey>,
+    /// When colours were last written to each device, to pace live drags to
+    /// [`MIN_WRITE_INTERVAL`].
+    last_color_write: HashMap<u32, Instant>,
 }
 
 impl Worker {
@@ -80,6 +84,7 @@ impl Worker {
             tx,
             launched: None,
             paused,
+            last_color_write: HashMap::new(),
         }
     }
 
@@ -225,6 +230,7 @@ impl Worker {
     }
 
     fn session(&mut self, client: Client) -> Ended {
+        self.last_color_write.clear();
         // Server notifications are passed on by a thread of their own, which wakes the
         // command loop below; so that loop sleeps until there's something to do. The
         // thread ends with the connection.
@@ -262,8 +268,18 @@ impl Worker {
                     return ended;
                 }
             }
+            // If any device had a colour write very recently, give the next batch window
+            // the remaining time up to MIN_WRITE_INTERVAL so drags coalesce to ~60 Hz
+            // instead of flooding slower USB devices.
+            let window = self
+                .last_color_write
+                .values()
+                .filter_map(|t| MIN_WRITE_INTERVAL.checked_sub(t.elapsed()))
+                .max()
+                .unwrap_or(BATCH_WINDOW)
+                .max(BATCH_WINDOW);
             // Then commands.
-            let Some(batch) = next_batch(&self.rx, None, BATCH_WINDOW) else {
+            let Some(batch) = next_batch(&self.rx, None, window) else {
                 return Ended::Shutdown;
             };
             for cmd in batch {
@@ -599,7 +615,7 @@ impl Worker {
         Ok(())
     }
 
-    fn apply(&self, client: &Client, cmd: Command) -> Result<(), orgb_client::Error> {
+    fn apply(&mut self, client: &Client, cmd: Command) -> Result<(), orgb_client::Error> {
         match cmd {
             // Handled in `session`.
             Command::Shutdown
@@ -609,7 +625,10 @@ impl Worker {
             | Command::SetDrivers(_)
             | Command::Wake => {}
             Command::Refresh => self.refresh(client)?,
-            Command::SetColors { id, colors } => client.update_leds(id, &colors)?,
+            Command::SetColors { id, colors } => {
+                self.last_color_write.insert(id, Instant::now());
+                client.update_leds(id, &colors)?;
+            }
             Command::SetCustomMode { id } => {
                 client.set_custom_mode(id)?;
                 self.refresh_one(client, id);

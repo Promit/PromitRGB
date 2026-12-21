@@ -69,7 +69,7 @@ impl PresetFile {
 
     pub fn save(&self, path: &Path) -> Result<(), PresetFileError> {
         let json = serde_json::to_string_pretty(self)?;
-        std::fs::write(path, json)?;
+        crate::settings::write_atomic(path, &json)?;
         Ok(())
     }
 
@@ -178,7 +178,9 @@ impl DeviceLighting {
             }
             Duplicates::Preserve => {
                 let have = &self.presets[i];
-                if have.mode == preset.mode && self.lighting_for(have) == self.lighting_for(&preset)
+                if have.mode == preset.mode
+                    && self.lighting_for(have) == self.lighting_for(&preset)
+                    && have.settings == preset.settings
                 {
                     return (Imported::Reused, have.id.clone(), have.name.clone());
                 }
@@ -279,6 +281,7 @@ mod tests {
                 groups,
                 individual: [(5, Color::rgb(0, 255, 0))].into(),
             },
+            settings: Default::default(),
         }
     }
 

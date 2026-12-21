@@ -121,9 +121,30 @@ pub fn config_dir() -> PathBuf {
     }
 }
 
-/// Writes a file via a temporary file and rename, so a crash never leaves it half written.
+/// Writes a file via a temporary file in the same folder and rename, so a crash never
+/// leaves it half written and two processes never share a `.tmp` file.
 pub fn write_atomic(path: &Path, contents: &str) -> std::io::Result<()> {
-    let tmp = path.with_extension("tmp");
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let name = path
+        .file_name()
+        .map(|s| s.to_string_lossy())
+        .unwrap_or_default();
+    let tmp = path.with_file_name(format!(".{name}.{}.{n}.tmp", std::process::id()));
     std::fs::write(&tmp, contents)?;
-    std::fs::rename(&tmp, path)
+    match std::fs::rename(&tmp, path) {
+        Ok(()) => Ok(()),
+        // On Windows, a search indexer or virus scanner briefly holding the target file
+        // can refuse the rename once; retry after a short pause before giving up.
+        Err(first) => {
+            std::thread::sleep(std::time::Duration::from_millis(15));
+            let res = std::fs::rename(&tmp, path);
+            if res.is_err() {
+                let _ = std::fs::remove_file(&tmp);
+                Err(first)
+            } else {
+                Ok(())
+            }
+        }
+    }
 }

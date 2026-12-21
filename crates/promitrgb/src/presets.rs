@@ -41,11 +41,33 @@ impl PromitApp {
             // Nothing edited yet: what the device shows now.
             (None, None) => promitrgb_core::edit::Lighting::from_colors(d.colors()),
         };
+        let settings = promitrgb_core::device_settings::values(&c.configuration);
         Some(Preset {
             id: String::new(),
             name: String::new(),
             mode,
             lighting,
+            settings,
+        })
+    }
+
+    /// True when a device's live or working state differs from its active preset
+    /// (mode, layer stack, or device-specific settings such as DPI).
+    pub fn is_device_preset_modified(&self, key: &DeviceKey) -> bool {
+        let Some(f) = self.files.get(key) else {
+            return false;
+        };
+        let dl = &f.lighting;
+        let Some(p) = dl.active.as_deref().and_then(|n| dl.preset(n)) else {
+            return false;
+        };
+        if dl.is_modified() {
+            return true;
+        }
+        // Hardware buttons (e.g. DPI) can change live settings on the controller
+        // without updating `dl.current`.
+        self.store.by_key(key).is_some_and(|d| {
+            promitrgb_core::device_settings::values(&d.controller.configuration) != p.settings
         })
     }
 
@@ -71,6 +93,25 @@ impl PromitApp {
         let _ = self.save_soon.try_send(());
     }
 
+    /// Records a device setting change in the working state so it is persisted and
+    /// marks the active preset modified before the device replies.
+    pub(crate) fn note_setting_change(
+        &mut self,
+        key: &DeviceKey,
+        setting_key: &str,
+        value: &promitrgb_core::device_settings::SettingValue,
+    ) {
+        let Some(mut state) = self.working_state(key) else {
+            return;
+        };
+        state.settings.insert(setting_key.to_owned(), value.clone());
+        let f = self.device_file(key);
+        f.lighting.update_groups(&state.lighting);
+        f.lighting.current = Some(state);
+        self.unsaved_files.insert(key.clone());
+        let _ = self.save_soon.try_send(());
+    }
+
     /// Writes device files with pending changes now.
     pub fn flush_device_files(&mut self) {
         if self.unsaved_files.is_empty() {
@@ -85,14 +126,32 @@ impl PromitApp {
         }
     }
 
-    /// Puts a saved state on a device: its mode, and its colours in per-key modes.
-    /// Makes an editor for it, replacing undo history with one step back to before.
+    /// Puts a saved state on a device: its settings, its mode, and its colours in
+    /// per-key modes. Makes an editor for it, replacing undo history with one step back
+    /// to before.
     pub(crate) fn apply_state(&mut self, key: &DeviceKey, state: &Preset, undoable: bool) {
         let Some(d) = self.store.by_key(key) else {
             return;
         };
         let (id, n) = (d.id, d.led_count());
         let modes = d.controller.modes.clone();
+        if !state.settings.is_empty() {
+            let current = promitrgb_core::device_settings::parse(&d.controller.configuration);
+            for s in current {
+                if let Some(target) = state.settings.get(&s.key)
+                    && &s.value != target
+                {
+                    self.send(Command::SetDeviceSetting {
+                        id,
+                        key: s.key,
+                        value: target.to_json(),
+                    });
+                }
+            }
+        }
+        if n == 0 {
+            return;
+        }
         let fits = state
             .lighting
             .groups
@@ -205,8 +264,31 @@ impl PromitApp {
         f.lighting.active = Some(name.to_string());
         self.apply_state(&key, &state, true);
         self.color_selection = None;
-        self.note_working_state();
+        self.note_working_state_with_settings(&key, &state.settings);
         self.after_mode_change(window, cx);
+    }
+
+    /// Records a device's working state using `settings` as the target values (for
+    /// when a preset switch just sent `SetDeviceSetting` and the device hasn't replied).
+    pub(crate) fn note_working_state_with_settings(
+        &mut self,
+        key: &DeviceKey,
+        settings: &std::collections::BTreeMap<
+            String,
+            promitrgb_core::device_settings::SettingValue,
+        >,
+    ) {
+        let Some(mut state) = self.working_state(key) else {
+            return;
+        };
+        if !settings.is_empty() {
+            state.settings = settings.clone();
+        }
+        let f = self.device_file(key);
+        f.lighting.update_groups(&state.lighting);
+        f.lighting.current = Some(state);
+        self.unsaved_files.insert(key.clone());
+        let _ = self.save_soon.try_send(());
     }
 
     /// Saves the working state into the active preset.
@@ -556,7 +638,7 @@ impl PromitApp {
         let answer = window.prompt(
             PromptLevel::Warning,
             &format!("Delete the preset \"{name}\"?"),
-            Some("The keyboard keeps its current lighting. This can't be undone."),
+            Some("The device keeps its current lighting and settings. This can't be undone."),
             &[
                 PromptButton::Other("Delete".into()),
                 PromptButton::Cancel("Cancel".into()),

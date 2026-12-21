@@ -110,7 +110,7 @@ fn swatch_row(
         )
 }
 
-pub fn render(app: &mut PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl IntoElement {
+pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl IntoElement {
     let theme = cx.theme().clone();
     let key = d.key.clone();
     let colors = app.display_colors(d);
@@ -160,7 +160,12 @@ pub fn render(app: &mut PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> i
         .enumerate()
         .map(|(i, (c, n))| swatch(SwatchKind::InUse, i, c, Some(n), cx).into_any_element())
         .collect();
-    let palette = app.device_file(&key).palette.clone();
+    let empty_palette = promitrgb_core::palette::Palette::default();
+    let palette = app
+        .files
+        .get(&key)
+        .map(|f| &f.palette)
+        .unwrap_or(&empty_palette);
     let saved: Vec<AnyElement> = palette
         .saved
         .iter()

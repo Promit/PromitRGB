@@ -37,11 +37,13 @@ impl PromitApp {
             return;
         }
         let id = d.id;
+        let device_key = d.key.clone();
         self.send(Command::SetDeviceSetting {
             id,
             key: key.to_owned(),
             value: value.to_json(),
         });
+        self.note_setting_change(&device_key, key, &value);
         cx.notify();
     }
 

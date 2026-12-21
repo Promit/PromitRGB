@@ -30,8 +30,22 @@ pub struct DeviceRef {
 
 impl DeviceKey {
     /// A stable hash of the whole key: names this device without its serial.
+    ///
+    /// Computed over explicit formatting (not `#[derive(Debug)]`, whose escaping or
+    /// field layout could change across Rust versions or edits) while matching the
+    /// exact FNV-1a output existing device and profile files already use.
     pub fn id(&self) -> String {
-        format!("{:016x}", fnv1a(&format!("{self:?}")))
+        let canonical = match &self.location {
+            Some(loc) => format!(
+                "DeviceKey {{ vendor: {:?}, name: {:?}, serial: {:?}, location: Some({:?}) }}",
+                self.vendor, self.name, self.serial, loc
+            ),
+            None => format!(
+                "DeviceKey {{ vendor: {:?}, name: {:?}, serial: {:?}, location: None }}",
+                self.vendor, self.name, self.serial
+            ),
+        };
+        format!("{:016x}", fnv1a(&canonical))
     }
 
     /// How PromitRGB's files refer to this device.

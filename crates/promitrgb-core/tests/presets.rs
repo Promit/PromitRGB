@@ -15,6 +15,7 @@ fn preset(l: Lighting) -> Preset {
         name: String::new(),
         mode: None,
         lighting: l,
+        settings: Default::default(),
     }
 }
 
@@ -98,6 +99,12 @@ fn mode_snapshots_resolve_by_name_within_range() {
     let mut stat = ModeSnapshot::of(&c.modes[1]);
     stat.colors = vec![G];
     assert_eq!(stat.resolve(&c.modes).unwrap().1.colors, vec![G]);
+    stat.name = "static".into();
+    assert_eq!(
+        stat.resolve(&c.modes).unwrap().0,
+        1,
+        "matches ignoring case when exact name differs"
+    );
     stat.name = "Rainbow wave".into();
     assert!(
         stat.resolve(&c.modes).is_none(),
@@ -194,4 +201,35 @@ fn missing_or_shared_preset_ids_are_repaired_on_load() {
     assert!(text.contains(&key.id()));
     assert!(!text.contains("serial"));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn settings_changes_mark_preset_modified_and_round_trip() {
+    use promitrgb_core::device_settings::SettingValue;
+    let mut dl = DeviceLighting::default();
+    let mut p = preset(Lighting::default());
+    p.settings.insert("dpi".into(), SettingValue::Integer(800));
+    p.settings
+        .insert("control".into(), SettingValue::Text("Software".into()));
+    dl.save_preset("Low DPI", p.clone());
+    dl.current = Some(p.clone());
+    assert!(!dl.is_modified());
+
+    let mut changed = p.clone();
+    changed
+        .settings
+        .insert("dpi".into(), SettingValue::Integer(1600));
+    dl.current = Some(changed);
+    assert!(dl.is_modified());
+
+    // Round-trips through JSON and preserves empty settings omission.
+    let json = serde_json::to_string(&p).unwrap();
+    assert!(json.contains(r#""dpi":800"#));
+    assert!(json.contains(r#""control":"Software""#));
+    assert_eq!(serde_json::from_str::<Preset>(&json).unwrap(), p);
+
+    let empty = preset(Lighting::default());
+    let empty_json = serde_json::to_string(&empty).unwrap();
+    assert!(!empty_json.contains("settings"));
+    assert_eq!(serde_json::from_str::<Preset>(&empty_json).unwrap(), empty);
 }

@@ -120,6 +120,11 @@ fn profile_page(app: &PromitApp, profile: &Profile, cx: &mut Context<PromitApp>)
     let title = if renaming {
         div()
             .w(size::PRESET_RENAME)
+            .on_key_down(cx.listener(|app, ev: &KeyDownEvent, window, cx| {
+                if ev.keystroke.key == "escape" {
+                    app.on_escape(window, cx);
+                }
+            }))
             .child(Input::new(&app.rename_input).small())
             .into_any_element()
     } else {

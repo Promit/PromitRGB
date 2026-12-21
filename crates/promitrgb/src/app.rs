@@ -528,6 +528,12 @@ impl PromitApp {
         self.paint_pointer = None;
         self.sidebar_resizing = false;
         self.driver_search_changed(cx);
+        if self.section == Section::Settings {
+            self.start_at_sign_in = crate::autostart::is_enabled();
+            if self.drivers.list.is_none() {
+                self.request_drivers();
+            }
+        }
         self.sync_settings_refresh(window, cx);
         window.focus(&self.focus, cx);
         cx.notify();
@@ -617,6 +623,9 @@ impl PromitApp {
                     .and_then(|(_, d)| d.first())
                     .map(|d| d.key.clone());
             }
+            if let Some(key) = self.selected.clone() {
+                self.device_file(&key);
+            }
             cx.notify();
         }
     }
@@ -675,6 +684,7 @@ impl PromitApp {
     }
 
     pub fn select_device(&mut self, key: DeviceKey, cx: &mut Context<Self>) {
+        self.device_file(&key);
         self.selected = Some(key);
         self.section = Section::Devices;
         cx.notify();
@@ -734,7 +744,7 @@ impl Render for PromitApp {
             .on_action(cx.listener(|app, _: &Undo, window, cx| app.undo(window, cx)))
             .on_action(cx.listener(|app, _: &Redo, window, cx| app.redo(window, cx)))
             .on_action(cx.listener(|app, _: &SelectAll, window, cx| app.select_all(window, cx)))
-            .on_action(cx.listener(|app, _: &SelectNone, window, cx| app.select_none(window, cx)))
+            .on_action(cx.listener(|app, _: &SelectNone, window, cx| app.on_escape(window, cx)))
             .bg(theme.background)
             .text_color(theme.foreground)
             .child(ui::title_bar::render(self, window, cx))

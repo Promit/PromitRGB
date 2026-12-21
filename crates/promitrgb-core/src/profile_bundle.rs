@@ -67,7 +67,7 @@ impl ProfileBundle {
     }
 
     pub fn save(&self, path: &Path) -> Result<(), PresetFileError> {
-        std::fs::write(path, serde_json::to_string_pretty(self)?)?;
+        crate::settings::write_atomic(path, &serde_json::to_string_pretty(self)?)?;
         Ok(())
     }
 

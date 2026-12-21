@@ -90,6 +90,11 @@ pub fn render(app: &PromitApp, d: &Device, cx: &mut Context<PromitApp>) -> impl 
                     div()
                         .flex_1()
                         .min_w_0()
+                        .on_key_down(cx.listener(|app, ev: &KeyDownEvent, window, cx| {
+                            if ev.keystroke.key == "escape" {
+                                app.on_escape(window, cx);
+                            }
+                        }))
                         .child(Input::new(&app.rename_input).xsmall())
                         .into_any_element()
                 } else {

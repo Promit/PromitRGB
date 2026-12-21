@@ -34,7 +34,21 @@ fn device_key_is_stable_and_file_safe() {
     assert_ne!(stem, DeviceKey::from_controller(&other).file_stem());
     let mut no_serial = c;
     no_serial.serial.clear();
-    assert!(DeviceKey::from_controller(&no_serial).location.is_some());
+    let k_no_serial = DeviceKey::from_controller(&no_serial);
+    assert!(k_no_serial.location.is_some());
+    // Pin exact FNV-1a hashes (matching docs/file-formats.md) so canonical formatting
+    // never drifts from existing user files.
+    assert_eq!(k.id(), "9d82d94459089eab");
+    assert_eq!(
+        DeviceKey {
+            vendor: "Logitech".into(),
+            name: "Logitech G815 RGB Mechanical Gaming Keyboard".into(),
+            serial: String::new(),
+            location: Some("HID: \\\\?\\hid#vid_046d".into()),
+        }
+        .id(),
+        "754ed878df0d4a52"
+    );
 }
 
 #[test]

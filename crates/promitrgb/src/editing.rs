@@ -220,6 +220,21 @@ impl PromitApp {
         cx.notify();
     }
 
+    /// Cancels an active rename, or clears the LED selection.
+    pub fn on_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.renaming.take().is_some() {
+            window.focus(&self.focus, cx);
+            cx.notify();
+            return;
+        }
+        if self.setting_edit.take().is_some() {
+            window.focus(&self.focus, cx);
+            cx.notify();
+            return;
+        }
+        self.select_none(window, cx);
+    }
+
     pub fn select_none(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((_, e)) = self.editor_mut() else {
             return;

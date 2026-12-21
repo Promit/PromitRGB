@@ -7,6 +7,9 @@
 //! `default` and `order`. Nothing here is specific to one device: whatever a driver
 //! describes is what gets shown.
 
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 /// One setting, ready to show.
@@ -36,7 +39,8 @@ pub enum SettingKind {
     Bool,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
 pub enum SettingValue {
     Integer(i64),
     Text(String),
@@ -109,6 +113,14 @@ impl Setting {
             _ => SettingValue::Integer(n),
         }
     }
+}
+
+/// Current values of all recognised settings, by key.
+pub fn values(configuration: &str) -> BTreeMap<String, SettingValue> {
+    parse(configuration)
+        .into_iter()
+        .map(|s| (s.key, s.value))
+        .collect()
 }
 
 /// The settings a controller's configuration describes, in the driver's order. Empty

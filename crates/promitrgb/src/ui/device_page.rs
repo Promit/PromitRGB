@@ -95,7 +95,8 @@ pub fn render(
         return page()
             .child(header)
             .when(!settings.is_empty(), |p| {
-                p.child(super::device_settings::render(app, &settings, cx))
+                p.child(super::preset_bar::render(app, d, cx))
+                    .child(super::device_settings::render(app, &settings, cx))
             })
             .when(settings.is_empty(), |p| {
                 p.child(

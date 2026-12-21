@@ -17,6 +17,7 @@ fn preset(id: &str, name: &str, base: Color) -> Preset {
             base,
             ..Default::default()
         },
+        settings: Default::default(),
     }
 }
 

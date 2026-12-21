@@ -235,3 +235,22 @@ fn zone_start_indices_and_mode_lookup() {
     assert_eq!(c.zones[1].shown_name(), "G Logo");
     assert_eq!(c.shown_name(), "Test Keyboard");
 }
+
+#[test]
+fn resize_zone_keeps_led_display_names_aligned() {
+    let mut c = common::sample_controller();
+    c.zones[0].flags |= ZoneFlags::MANUALLY_CONFIGURABLE_SIZE;
+    c.zones[0].leds_min = 2;
+    c.zones[0].leds_max = 10;
+    c.led_display_names = (0..c.leds.len()).map(|i| format!("Display {i}")).collect();
+    assert!(c.resize_zone(0, 7));
+    assert_eq!(c.leds.len(), 8);
+    assert_eq!(c.colors.len(), 8);
+    assert_eq!(c.led_display_names.len(), 8);
+    assert_eq!(c.led_display_names[7], "Display 5", "zone 1 shifted up");
+    assert!(c.resize_zone(0, 3));
+    assert_eq!(c.leds.len(), 4);
+    assert_eq!(c.colors.len(), 4);
+    assert_eq!(c.led_display_names.len(), 4);
+    assert_eq!(c.led_display_names[3], "Display 5", "zone 1 shifted down");
+}

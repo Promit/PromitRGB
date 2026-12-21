@@ -605,6 +605,10 @@ impl Controller {
             self.leds.drain((start + new).min(end)..end);
             let cend = (start + old).min(self.colors.len());
             self.colors.drain((start + new).min(cend)..cend);
+            if !self.led_display_names.is_empty() {
+                let nend = (start + old).min(self.led_display_names.len());
+                self.led_display_names.drain((start + new).min(nend)..nend);
+            }
         } else {
             let at = end;
             let added: Vec<Led> = (old..new)
@@ -616,6 +620,11 @@ impl Controller {
             let cat = (start + old).min(self.colors.len());
             self.colors
                 .splice(cat..cat, std::iter::repeat_n(Color::default(), new - old));
+            if !self.led_display_names.is_empty() {
+                let nat = (start + old).min(self.led_display_names.len());
+                self.led_display_names
+                    .splice(nat..nat, std::iter::repeat_n(String::new(), new - old));
+            }
         }
         let z = &mut self.zones[zone];
         z.leds_count = size;

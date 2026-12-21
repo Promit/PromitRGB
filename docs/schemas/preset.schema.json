@@ -199,6 +199,13 @@
         "name": {
           "description": "Shown in the preset row. Made unique on import (\"Name (2)\").",
           "type": "string"
+        },
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SettingValue"
+          },
+          "description": "The device's own settings (DPI, polling rate and the like), by driver key.\nEmpty when the device has none or the preset predates settings support.",
+          "type": "object"
         }
       },
       "required": [
@@ -206,6 +213,20 @@
         "lighting"
       ],
       "type": "object"
+    },
+    "SettingValue": {
+      "anyOf": [
+        {
+          "format": "int64",
+          "type": "integer"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "boolean"
+        }
+      ]
     },
     "SourceDevice": {
       "description": "The device a preset file came from.",

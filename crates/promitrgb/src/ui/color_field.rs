@@ -422,6 +422,13 @@ fn field(
         div()
             .flex_1()
             .min_w_0()
+            .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
+                if ev.keystroke.key == "escape" {
+                    this.editing = None;
+                    window.blur(cx);
+                    cx.notify();
+                }
+            }))
             .child(Input::new(&this.inputs[i]).small())
             .into_any_element()
     } else {

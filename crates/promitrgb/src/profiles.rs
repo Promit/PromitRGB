@@ -171,7 +171,10 @@ impl PromitApp {
                 EntryState::NotConnected | EntryState::Paused => continue,
                 EntryState::PresetMissing => return false,
             }
-            let Some(f) = self.key_for(&e.device).and_then(|k| self.files.get(&k)) else {
+            let Some(key) = self.key_for(&e.device) else {
+                return false;
+            };
+            let Some(f) = self.files.get(&key) else {
                 return false;
             };
             let active = f
@@ -180,7 +183,7 @@ impl PromitApp {
                 .as_deref()
                 .and_then(|a| f.lighting.preset(a));
             if active.map(|p| p.id.as_str()) != Some(e.preset_id.as_str())
-                || f.lighting.is_modified()
+                || self.is_device_preset_modified(&key)
             {
                 return false;
             }
@@ -216,7 +219,7 @@ impl PromitApp {
                 ..p
             };
             self.apply_state(&key, &state, true);
-            self.note_working_state_for(&key);
+            self.note_working_state_with_settings(&key, &state.settings);
             applied += 1;
             shown_changed |= self.selected.as_ref() == Some(&key);
         }
@@ -249,11 +252,18 @@ impl PromitApp {
     pub fn unchanged_preset(&self, key: &DeviceKey) -> Option<(String, String)> {
         let state = self.working_state(key)?;
         let f = self.files.get(key)?;
+        if self.is_device_preset_modified(key) {
+            return None;
+        }
         f.lighting
             .active
             .as_ref()
             .and_then(|a| f.lighting.preset(a))
-            .filter(|p| p.mode == state.mode && f.lighting.lighting_for(p) == state.lighting)
+            .filter(|p| {
+                p.mode == state.mode
+                    && f.lighting.lighting_for(p) == state.lighting
+                    && p.settings == state.settings
+            })
             .map(|p| (p.id.clone(), p.name.clone()))
     }
 
