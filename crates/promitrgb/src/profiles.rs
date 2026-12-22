@@ -209,21 +209,14 @@ impl PromitApp {
             let Some(key) = self.key_for(&e.device) else {
                 continue;
             };
-            let f = self.device_file(&key);
-            let Some(p) = f.lighting.preset_by_id(&e.preset_id).cloned() else {
+            if !self.apply_preset_to(&key, &e.preset_id) {
                 continue;
-            };
-            f.lighting.active = Some(p.name.clone());
-            let state = Preset {
-                lighting: f.lighting.lighting_for(&p),
-                ..p
-            };
-            self.apply_state(&key, &state, true);
-            self.note_working_state_with_settings(&key, &state.settings);
+            }
             applied += 1;
             shown_changed |= self.selected.as_ref() == Some(&key);
         }
         log::info!("applied profile {}: {applied} device(s)", profile.name);
+        self.keep_from_games(profile.entries.iter().map(|e| e.device.clone()));
         if shown_changed {
             self.color_selection = None;
             match window {
@@ -236,6 +229,22 @@ impl PromitApp {
         }
         self.flush_device_files();
         cx.notify();
+    }
+
+    /// Switches a device to one of its presets, by id. `false` if it doesn't have it.
+    pub(crate) fn apply_preset_to(&mut self, key: &DeviceKey, preset_id: &str) -> bool {
+        let f = self.device_file(key);
+        let Some(p) = f.lighting.preset_by_id(preset_id).cloned() else {
+            return false;
+        };
+        f.lighting.active = Some(p.name.clone());
+        let state = Preset {
+            lighting: f.lighting.lighting_for(&p),
+            ..p
+        };
+        self.apply_state(key, &state, true);
+        self.note_working_state_with_settings(key, &state.settings);
+        true
     }
 
     /// The devices a profile can be made from now: connected and not paused, in the
@@ -475,10 +484,22 @@ impl PromitApp {
             return;
         };
         let (id, name) = (p.id.clone(), p.name.clone());
+        let games: Vec<&str> = self
+            .games
+            .list
+            .games
+            .iter()
+            .filter(|g| g.profile_id.as_deref() == Some(&id))
+            .map(|g| g.name.as_str())
+            .collect();
+        let mut detail = "Devices keep their presets and their current lighting.".to_string();
+        if !games.is_empty() {
+            detail += &format!(" These games use it: {}.", games.join(", "));
+        }
         let answer = window.prompt(
             PromptLevel::Warning,
             &format!("Delete the profile \"{name}\"?"),
-            Some("Devices keep their presets and their current lighting."),
+            Some(&detail),
             &[
                 PromptButton::Other("Delete".into()),
                 PromptButton::Cancel("Cancel".into()),
@@ -492,6 +513,7 @@ impl PromitApp {
                         Ok(()) => {
                             app.selected_profile = None;
                             app.profiles_changed(cx);
+                            app.sync_game_lighting(cx);
                         }
                         Err(e) => {
                             app.profile_error = Some(format!("Couldn't delete the profile: {e}"))

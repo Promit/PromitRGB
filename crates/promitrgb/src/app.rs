@@ -120,6 +120,8 @@ pub struct PromitApp {
     pub selected_profile: Option<String>,
     /// Why the last profile change failed, shown on the Profiles page.
     pub profile_error: Option<String>,
+    /// The games that switch to a profile while they run.
+    pub games: crate::games::GameState,
     /// (device, mode, speed) the speed slider last showed, so it follows outside changes.
     pub speed_synced: Option<(DeviceKey, usize, u32)>,
     _poll: Task<()>,
@@ -418,6 +420,7 @@ impl PromitApp {
             profiles: Self::load_profiles(),
             selected_profile: None,
             profile_error: None,
+            games: crate::games::GameState::new(cx),
             speed_synced: None,
             unsaved_files: HashSet::new(),
             save_soon,
@@ -606,6 +609,7 @@ impl PromitApp {
             self.reapply_on_connect();
             // Profiles show which are in effect, from every device's presets.
             self.load_profile_device_files();
+            self.sync_game_lighting(cx);
         }
         if changed {
             // Keep a selection (a paused device stays selectable); otherwise select the

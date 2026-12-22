@@ -24,7 +24,7 @@ Guidelines and architectural invariants for AI agents working in the `promitrgb`
 | `crates/orgb-client` | Blocking `std::net` TCP client + reader thread, handshake, serialized request/response matching, and server notifications. |
 | `crates/orgb-fake` | Real localhost TCP fake server for tests; replays captures and simulates stock vs. fork OpenRGB behaviour. |
 | `crates/promitrgb-core` | UI-free domain logic: `DeviceStore`, `LiveBackend` & `MockBackend`, `Lighting` layer stack, undo `History`, layouts, presets, profiles, bundles, drivers, device settings, and JSON Schemas. |
-| `crates/promitrgb-sys` | Minimal OS FFI (`ChildGuard` job object and `ResumeWatch` sleep/Modern Standby wake notifications on Windows). |
+| `crates/promitrgb-sys` | Minimal OS FFI (`ChildGuard` job object, `ResumeWatch` sleep/Modern Standby wake notifications and `ProgramWatch` game detection, all Windows-only so far). |
 | `crates/promitrgb` | GPUI desktop app (`gpui-kit` 1.0), single-instance IPC, system tray, autostart, and functional UI views in `src/ui/`. |
 | `crates/promitrgb-dump` | CLI packet recorder and TCP proxy for generating fixtures in `fixtures/`. |
 | `openrgb/` | Git submodule of our OpenRGB fork (`promit` branch), built on Windows as headless `openrgb-server.exe`. |

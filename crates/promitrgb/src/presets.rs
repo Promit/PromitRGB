@@ -383,11 +383,18 @@ impl PromitApp {
             cx.notify();
             return;
         }
+        if let Renaming::Game(id) = &what {
+            if !to.is_empty() {
+                self.edit_game(id, |g| g.name = to, cx);
+            }
+            cx.notify();
+            return;
+        }
         let Some(key) = self.selected.clone() else {
             return;
         };
         match what {
-            Renaming::Profile(_) => {}
+            Renaming::Profile(_) | Renaming::Game(_) => {}
             Renaming::Preset(from) => {
                 if to != from && self.device_file(&key).lighting.rename_preset(&from, &to) {
                     self.unsaved_files.insert(key.clone());
@@ -420,6 +427,8 @@ pub enum Renaming {
     Group(u32),
     /// A profile, by its id.
     Profile(String),
+    /// A game, by its id.
+    Game(String),
 }
 
 fn resolved_is_none_and_not_direct(app: &PromitApp, key: &DeviceKey) -> bool {

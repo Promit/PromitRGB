@@ -47,6 +47,8 @@ pub mod size {
     pub const LAYER_CHIP: Pixels = px(16.);
     /// Width of the preset name field while renaming.
     pub const PRESET_RENAME: Pixels = px(160.);
+    /// Width of a game's name field while renaming.
+    pub const GAME_RENAME: Pixels = px(280.);
     /// Settings page: label column and field width.
     pub const SETTINGS_LABEL: Pixels = px(140.);
     pub const SETTINGS_FIELD: Pixels = px(480.);

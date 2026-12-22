@@ -1,6 +1,10 @@
 //! The few operating-system calls PromitRGB makes directly, kept apart so the rest of
 //! the workspace can forbid unsafe code.
 
+mod programs;
+
+pub use programs::{OpenProgram, Program, ProgramEvent, ProgramWatch, open_programs};
+
 use std::process::Child;
 
 /// Ties a child process's life to ours: when PromitRGB exits for any reason, crashes

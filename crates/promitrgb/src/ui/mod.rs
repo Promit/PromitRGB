@@ -4,6 +4,7 @@ pub mod color_field;
 pub mod device_page;
 pub mod device_settings;
 pub mod drivers;
+pub mod games_page;
 pub mod keyboard;
 pub mod layers;
 pub mod mode_bar;

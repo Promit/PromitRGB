@@ -22,6 +22,19 @@ Audit of Linux-specific gaps, desktop integration rough edges, and packaging wor
 - **Issue:** `ResumeWatch::new` returns `None` outside Windows, so devices that revert to hardware lighting on suspend are not automatically re-applied on wake.
 - **Fix direction:** Subscribe to `org.freedesktop.login1.Manager`'s `PrepareForSleep(false)` signal on the system D-Bus (`zbus` is already in `Cargo.lock` on Linux via `ksni`/`ashpd`).
 
+### Game detection (`ProgramWatch`)
+- **Where:** `crates/promitrgb-sys/src/programs.rs`, `crates/promitrgb-core/src/games.rs`, `crates/promitrgb/src/ui/games_page.rs`
+- **Issue:** `ProgramWatch::new` returns `None` and `SUPPORTED` is `false` outside Windows, so the Games page says so and Add game is disabled. The rules for switching and putting lighting back are shared and need no changes.
+- **Fix direction** (from kernel and Steam sources; nothing tried on a real system):
+  - **Start:** the kernel's process connector (`NETLINK_CONNECTOR`, `CN_IDX_PROC`), filtered to `PROC_EVENT_EXEC`. Unprivileged since Linux 6.6. It needs `CONFIG_PROC_EVENTS` and the initial user and PID namespaces, so it won't work inside a Flatpak. It's independent of X11 and Wayland.
+  - **End:** `pidfd_open` and `poll` on the descriptor (Linux 5.3 or later).
+  - **Already running:** one pass over `/proc` for `ProgramEvent::Scanned`.
+  - **Fallback** (older kernels, or the connector refused): scan `/proc` every few seconds, only while a listed game is turned on.
+  - **Identity:** under Proton, `/proc/<pid>/exe` is Wine's loader, not the game. Steam runs each game under `reaper SteamLaunch AppId=<id> -- ...`: match the app id on that command line and wait on that process, which should cover the whole session. This needs a Steam app id kind in `GameMatch` and `Games::watched_names` generalised beyond file names. Games from outside Steam match by program name.
+  - **Adding a game:** `open_programs` lists windows, which Wayland doesn't allow in general. Offer running Steam games and Browse instead; `browse_for_game` also insists on `.exe`.
+  - **Not GameMode:** its D-Bus signals (`GameRegistered`, `GameUnregistered`) cover only games started through it.
+- **To check on a real desktop:** a native game, a Proton game and a non-Steam game each switch and switch back; a game started before PromitRGB is noticed; CPU use stays at zero during a large build, which starts many processes.
+
 ---
 
 ## 2. Windowing & Desktop Integration

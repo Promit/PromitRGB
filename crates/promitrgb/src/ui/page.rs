@@ -32,9 +32,7 @@ pub fn render(
             .into_any_element(),
         },
         Section::Profiles => super::profiles_page::render(app, cx),
-        Section::Games => {
-            empty("Games", "Coming later: lighting that reacts to games.", cx).into_any_element()
-        }
+        Section::Games => super::games_page::render(app, cx),
         Section::Settings => settings_page(app, cx).into_any_element(),
     };
     div()

@@ -21,6 +21,7 @@ mod device_settings;
 mod drag_select;
 mod drivers;
 mod editing;
+mod games;
 mod instance;
 mod layout_files;
 mod modes;

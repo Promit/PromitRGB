@@ -69,6 +69,21 @@ PromitRGB uses **no async runtime** (like Tokio) for networking:
   - Profile creation runs as an in-page draft (`PromitApp::new_profile`): nothing is written to disk until **Create** is clicked, which saves any `"Current lighting (new preset)"` entries onto their devices first.
   - Sharing a profile uses `ProfileBundle` (`*.promitrgb-profile.json`), which embeds each device's full `Preset` (with group LEDs expanded) and handles duplicate IDs via Overwrite or Preserve.
 
+## Games
+
+While a listed game runs, its profile is on; afterwards the lighting goes back.
+
+- **Detection (`promitrgb_sys::ProgramWatch`):** reports `Scanned` (once, first), `Started` and `Ended` for programs with the listed file names. On Windows it is a thread asleep in `MsgWaitForMultipleObjectsEx`:
+  - Start: an out-of-context `EVENT_SYSTEM_FOREGROUND` hook, so a game counts as started when its window first comes to the front. Process-start events would need administrator rights. Nothing is loaded into the game.
+  - End: a wait on the process handle. If the system refuses that access, the process is checked whenever another window comes to the front.
+  - The thread exists only while a listed game is turned on. Other systems have no detector yet; see [`linux-notes.md`](linux-notes.md).
+- **Rules (`promitrgb_core::games`, no OS code):** `Games` (`<config>/games.json`) is the list, `Running` the matching processes in start order, and the last one started with a usable profile counts. A game runs while any of its processes does.
+- **Putting lighting back (`GameSession`, `<config>/game-session.json`):** for each device the profile changed, what it showed before and what the profile put on it.
+  - A device that shows anything else when the game ends was changed by the user and is left alone, as is one the user applied a profile to.
+  - Going straight from one game to another keeps the lighting from before the first.
+  - The file outlives a crash; devices not connected yet are put back when they connect.
+- **`PromitApp::sync_game_lighting`** brings devices in line with those rules. It runs when a game starts or ends (`AFTER_END`, 5 s, after the end), the list changes, or devices connect.
+
 ## Layout & Multi-Zone Pipeline
 
 `promitrgb_core::layout::layout_with` resolves a `DeviceLayout` (rectangles in key units where `1.0` = standard 1u key pitch) from the first matching `LayoutSource`:
